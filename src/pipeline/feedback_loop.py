@@ -52,6 +52,43 @@ from src.utils.data_splits import (  # noqa: E402
 from src.utils.seed import seed_everything  # noqa: E402
 
 
+def _format_eps(eps: float) -> str:
+    """Formats an epsilon for filenames, keeping at least one decimal."""
+    text = f"{float(eps):.4f}".rstrip("0")
+    return text + "0" if text.endswith(".") else text
+
+
+def checkpoint_names(
+    eps: float,
+    manifold_shaping: bool = False,
+    regime: Optional[str] = None,
+) -> Tuple[str, str]:
+    """Returns ``(generator, critic)`` checkpoint filenames keyed by epsilon.
+
+    The canonical epsilon = 2.0 additive/manifold checkpoints keep their
+    historical names so existing evaluation code and docs continue to work.
+    Every other budget (and any regime-tagged run) gets an explicit ``eps``
+    suffix so sweep runs cannot overwrite each other or the canonical model.
+
+    Examples:
+        >>> checkpoint_names(2.0)
+        ('wgan_generator.pt', 'wgan_critic.pt')
+        >>> checkpoint_names(4.0, regime="scanning")
+        ('wgan_generator_scanning_eps4.0.pt',
+         'wgan_critic_scanning_eps4.0.pt')
+    """
+    stem = "wgan_manifold_generator" if manifold_shaping else "wgan_generator"
+    if float(eps) == 2.0 and regime is None:
+        generator_name = f"{stem}.pt"
+    else:
+        parts = [stem]
+        if regime:
+            parts.append(regime)
+        parts.append(f"eps{_format_eps(eps)}")
+        generator_name = "_".join(parts) + ".pt"
+    return generator_name, generator_name.replace("generator", "critic")
+
+
 class AdversarialFeedbackLoop:
     """Manages closed-loop adversarial mutation and defender feedback training."""
 
@@ -67,6 +104,7 @@ class AdversarialFeedbackLoop:
         features_path: Optional[str] = None,
         labels_path: Optional[str] = None,
         seed: int = 42,
+        holdout_size: int = 1000,
     ) -> None:
         with open(config_path, "r") as f:
             self.wgan_cfg = yaml.safe_load(f)
@@ -78,6 +116,9 @@ class AdversarialFeedbackLoop:
         )
         self.manifold_shaping = manifold_shaping
         self.seed = seed
+        self.holdout_size = int(holdout_size)
+        if self.holdout_size < 1:
+            raise ValueError("holdout_size must be at least 1")
         seed_everything(seed)
 
         # 1. Load Pre-trained Defender and Calibration Metadata
@@ -232,10 +273,12 @@ class AdversarialFeedbackLoop:
         max_samples: int = 1000,
         block: Tuple[float, float] = (0.0, 0.5),
     ) -> torch.Tensor:
-        """Load a detected attack batch from a block of the evaluation split.
+        """Load a detected attack batch from the selection/test holdout split.
 
-        Selection and final test use disjoint halves so model selection does
-        not consume the reported test set.
+        This is the ``% 3 == 2`` attack partition, not the evaluation split
+        (``% 3 == 1``). ``block`` selects the selection half ``(0.0, 0.5)`` or
+        the untouched test half ``(0.5, 1.0)``, so model selection does not
+        consume the reported test set.
         """
         features = np.load(self.features_path, mmap_mode="r")
         all_attacks = np.where(labels == 1)[0]
@@ -271,11 +314,25 @@ class AdversarialFeedbackLoop:
         batch_size: int = 128,
         lambda_evade: float = 30.0,
         lambda_dist: float = 0.05,
-        holdout_size: int = 1000,
+        holdout_size: Optional[int] = None,
         save_dir: str = "data/attack_samples",
-        checkpoint_name: str = "wgan_generator.pt",
+        checkpoint_name: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Executes the closed feedback loop training pass."""
+        """Executes the closed feedback loop training pass.
+
+        ``holdout_size`` defaults to the value configured on the instance
+        (1,000 unless overridden); it sizes both disjoint selection/test
+        halves. ``checkpoint_name`` defaults to the epsilon- and mode-keyed
+        filename from ``checkpoint_names`` so direct calls cannot overwrite
+        the canonical epsilon = 2.0 checkpoint.
+        """
+        holdout_size = self.holdout_size if holdout_size is None else int(holdout_size)
+        if holdout_size < 1:
+            raise ValueError("holdout_size must be at least 1")
+        if checkpoint_name is None:
+            checkpoint_name = checkpoint_names(
+                self.eps, manifold_shaping=self.manifold_shaping
+            )[0]
         seed_everything(self.seed)
         data = self.load_training_data()
         x_benign_norm = data["x_benign_norm"]
@@ -453,7 +510,7 @@ class AdversarialFeedbackLoop:
         os.makedirs(save_dir, exist_ok=True)
         gen_path = os.path.join(save_dir, checkpoint_name)
         critic_path = os.path.join(
-            save_dir, checkpoint_name.replace("generator.pt", "critic.pt")
+            save_dir, checkpoint_name.replace("generator", "critic")
         )
         torch.save(self.generator.state_dict(), gen_path)
         torch.save(self.critic.state_dict(), critic_path)
@@ -470,6 +527,7 @@ class AdversarialFeedbackLoop:
             "best_holdout_asr": best_asr,
             "eps": self.eps,
             "seed": self.seed,
+            "holdout_size": holdout_size,
             "generator_path": gen_path,
             "critic_path": critic_path,
         }

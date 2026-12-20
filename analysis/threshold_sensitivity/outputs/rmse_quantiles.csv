@@ -1,0 +1,9 @@
+source,eps,regime,n,min,p10,p25,median,p75,p90,max,scope
+validation_benign,n/a,benign,33310,0.002349,0.005676,0.007044,0.009814,0.014660,0.025339,2.440434,all validation benign
+wgan_1draw,16,scanning,1375,0.118814,0.197425,0.226154,0.258762,0.310820,0.380880,0.455691,baseline evaders: clean > theta0 and adv <= theta0
+wgan_1draw,16,flood,633,0.146466,0.185141,0.206372,0.249813,0.313814,0.375846,0.455799,baseline evaders: clean > theta0 and adv <= theta0
+wgan_1draw,16,pooled,2008,0.118814,0.191038,0.220437,0.256117,0.312400,0.379501,0.455799,baseline evaders: clean > theta0 and adv <= theta0
+wgan_1draw,2,scanning,17,0.223943,0.243875,0.287937,0.330527,0.404994,0.429856,0.454641,baseline evaders: clean > theta0 and adv <= theta0
+wgan_1draw,2,flood,71,0.233034,0.248071,0.263066,0.316994,0.368029,0.380476,0.454327,baseline evaders: clean > theta0 and adv <= theta0
+wgan_1draw,2,pooled,88,0.223943,0.248020,0.263801,0.318176,0.372060,0.405236,0.454641,baseline evaders: clean > theta0 and adv <= theta0
+pgd_control,2,scanning,22,0.103542,0.131136,0.165187,0.222286,0.325460,0.371927,0.415511,baseline evaders: clean > theta0 and adv <= theta0

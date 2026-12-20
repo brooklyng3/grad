@@ -173,7 +173,8 @@ The committed report and artifacts are correct; several docs are not:
 ## 6. Limitations of this review
 
 - One dataset (Mirai) and one trained detector.
-- CUDA host; single-run latencies carry the documented ±20% variance.
+- CUDA host; short-row latencies vary by up to ~50% between runs (GPU warm-up),
+  so only their order of magnitude is meaningful.
 - No packet reconstruction or joint feature-consistency analysis was performed.
 - Adversarial claims were checked only in the project's white-box, feature-space setting.
 - Findings are limited to the current seed for the overlap measurement in F2; the count is deterministic for `--seed 42`.
@@ -186,7 +187,7 @@ The committed report and artifacts are correct; several docs are not:
 |---|---|---|
 | F1 broken Cython | **Fixed** | Ported the pure-Python residual covariance into `incStat_cov.update_cov`, squared variances in `incStat.radius`, removed the extrapolator path, rebuilt. Pure/Cython are bit-identical over 300 packets at offset 0 and 100 after a 10k warm-up; `tests/test_extractor_parity.py` asserts <1e-6 and finite output. |
 | F2 selection overlap | **Fixed** | Added the `%3 == 2` holdout partition for selection/test; published eval (`%3 == 1`) is now fully untouched. Retrained both checkpoints and regenerated reports. |
-| F3 stale docs | **Fixed** | ER values corrected to 13.26/11.85 (single draw), 13.43/11.85 (best-of-k), 15.20/11.85 (refine); manifold prose and tables set to 0.0779/0.0475; test count 37; Phase 3 necessity softened. |
+| F3 stale docs | **Fixed** | ER values corrected to 13.26/11.85 (single draw), 13.43/11.85 (best-of-k), 15.20/11.85 (refine); manifold prose and tables set to 0.0779/0.0475; test count 37; Phase 3 necessity softened. The ASR columns and remaining prose were completed in the round-4 documentation sync (§9). |
 | F4 label drift | **Fixed** | `--pgd_eps` added; PGD alpha derives from it; PGD and DeepFool labels are built from the actual parameters. |
 | F5 zero crashes | **Fixed** | `samples`, `batch_size`, `train_batch_size`, `retries`, `refine_steps`, and `deepfool_steps` clamp to ≥1; regression test. |
 | F6 hard-coded paths | **Fixed** | `--labels_path` added and threaded through evaluation/training; `--features_path` reaches the feedback loop; config paths can be overridden. |
@@ -197,3 +198,146 @@ The committed report and artifacts are correct; several docs are not:
 
 Verification: 37 tests pass, flake8/black clean, every report regenerated from
 the new holdout split, and all five committed artifacts reproduce from the CLI.
+
+---
+
+## 8. Round-4 verification of the round-3 fixes
+
+**Date:** 2026-11-13. Read-only verification of commit `bceb184` and `ae0822f`.
+All experiments ran to `/tmp`; temporary scripts and outputs were deleted.
+`git status` is unchanged apart from the pre-existing untracked screenshots.
+
+### 8.1 Result
+
+**All substantive behavioral fixes are correct and were independently reproduced. No regression in any reported result.** One remediation is incomplete: the F3 documentation sync (details in 8.3). Everything else is fixed as claimed, with only minor nits.
+
+### 8.2 Verification performed
+
+- **F1 (Cython parity).** Extracted 300 packets at offset 0 and 300 at offset
+  10,000 under both extractors. Max absolute difference **0.0** in both cases,
+  zero `NaN`, zero differing cells. The pure-Python path is still bit-identical
+  to the committed feature matrix at both offsets, so the committed
+  features/model/θ remain valid. `tests/test_extractor_parity.py` passes.
+- **F2 (holdout).** Reconstructed the selection and test halves and the
+  published samples. Phase A vs holdout: **0/1000**; Phase B vs holdout:
+  **0/1000**; Phase A vs train: 0; selection vs test: 0. Selection/test now use
+  `%3 == 2`, and the sampler asserts it.
+- **F3 (docs).** See 8.3; only partial.
+- **F4 (labels).** `--pgd_eps 1` produced rows labelled `eps = 0.5` and
+  `eps = 1`; `--deepfool_steps 0` produced `1 iters` with L∞ 0.0114.
+  `pgd_benchmark.json` was regenerated with parameter-derived names.
+- **F5 (clamps).** `--samples 0 --batch_size 0` and
+  `--deepfool_steps 0 --refine_steps 0 --retries 0 --train_batch_size 0` both
+  complete without error and the rows show the clamped values.
+- **F6 (paths).** `--labels_path` with a copied label file works; a missing path
+  fails clearly; `--features_path` reaches `AdversarialFeedbackLoop`.
+- **F7 (artifacts).** `git check-ignore` confirms `threshold_config.yaml` and
+  both `*.meta.json` are tracked while features, model, PCAP/TSV/labels and
+  `.pt` checkpoints stay ignored.
+- **F8 (layout/refs).** Relative-link scan finds no broken links; `img/` refs
+  are gone; `docs/review_images/15-18.png` are byte-identical copies of the
+  originals and are tracked.
+- **F9 (dead code).** No remaining references to
+  `evaluate_perturbation_sweep`/`aggregate_tradeoff_curve`; duplicate kNN block
+  and unused config keys removed.
+- **F10 (ER label).** Header reads `ER (this regime, extrap.) (%)`;
+  `phase_5_detailed.md` section 1.2 explains the per-regime extrapolation.
+- **Quality gates.** `pytest -q` → **37 passed**; `flake8` → 0;
+  `black --check` → 28 files clean; `git diff --check` → clean.
+- **Artifact reproduction.** `evaluate_clean`, `pgd_attack`, `fgsm_sweep`, and
+  `evaluate_all` (scanning, flood, and the combined `both` command, `--seed 42`)
+  reproduce every committed value; the combined table matches with latency
+  masked, the FGSM CSV is byte-identical, and the clean metrics match on all
+  rates, confusion counts, ROC-AUC and kNN.
+- **Checkpoint robustness.** The retrained manifold checkpoint scores 100% ASR
+  at RMSE 0.0446–0.0450 across five seeds on 200 detected flood packets.
+
+### 8.3 Residual findings
+
+1. **F3 is only partially applied (Low).** The docs' ASR columns were not
+   regenerated with the ER/RMSE columns:
+   - `phase_5_overview.md:63`, `phase_5_detailed.md:143`,
+     `phase_6_overview.md:99`, `phase_6_detailed.md:499` still show best-of-k
+     ASR **1.60%**; the report says **1.80%**. Each already shows the 13.43% ER
+     that corresponds to 1.80%, so the tables are internally inconsistent.
+   - `phase_5_overview.md:65`, `phase_5_detailed.md:145`,
+     `phase_6_overview.md:95`, `phase_6_detailed.md:501` still show trained
+     manifold **100.00% / 100.00%**; the report says **99.90% / 99.91%**.
+   - `phase_6_overview.md:95,108` still carry stale L∞ (13.81 vs 13.8967;
+     35.62 vs 35.3521).
+   - `phase_5_overview.md:106` says best-of-10 "does not change ASR"; it moves
+     1.60 → 1.80.
+   - §7's F3 row overstates the fix ("prose and tables set to …") without
+     mentioning the ASR column.
+2. **Split nomenclature is stale in prose (Low).**
+   `feedback_loop.load_holdout` still says "evaluation split" and names its
+   variable `eval_attacks` (`feedback_loop.py:235-241`);
+   `phase_6_detailed.md:201` still says the evaluation split is halved; README's
+   protocol omits the `%3 == 2` holdout. Behavior is correct.
+3. **Dead code remains in the Cython module (Low).** The `extrapolator` class,
+   its `Queue` and the `array` import (`AfterImage_extrapolate.pyx:701,705,758`)
+   are no longer used but still compile.
+4. **Parity test coverage is narrower than the claim (Low).** The committed
+   test compares only the first 200 packets; the offset-10,000 evidence in
+   §17.1 is manual. Adding an offset case would lock in the warm-up behaviour.
+   The test also fails rather than skips when no compiler/setuptools is
+   available (Cython, setuptools and a C compiler are required).
+5. **Minor nits.**
+   - `--pgd_eps` help does not say the 20-step PGD row uses half the value
+     (`run_pipeline.py:531`).
+   - `get_detected_attack_sample` retains a hard-coded label default
+     (`run_pipeline.py:298`), and `--config` still does not supply path
+     defaults; only the explicit flags do.
+   - `phase_6_detailed.md:821` says the test count is "36 (37 with the parity
+     test)" while the suite is 37 throughout.
+   - `--train_epochs 0` is not clamped (it completes, but saves a random
+     generator).
+
+### 8.4 Regression check
+
+The retrained Phase A manifold row is slightly weaker than the previous
+checkpoint (99.90% / RMSE 0.0779 vs 100% / 0.0647); Phase B is 100% / 0.0475
+vs 100% / 0.0391. This follows from retraining on the new holdout and is still
+seed-robust. The defender, features, threshold and clean metrics are unchanged;
+`clean_detection_metrics.json` differs only in `eval_time_seconds`. The test
+suite moved from 27 s to 62 s (parity extraction plus the batch-1 edge test),
+which is acceptable.
+
+**Verdict:** fixes accepted; F3's ASR columns and the naming nits in 8.3 were
+closed by the round-4 documentation sync (§9). The code-only items in 8.3
+(dead `extrapolator`, parity-test coverage, `--pgd_eps` help, label default,
+`--train_epochs` clamping) remain open.
+
+---
+
+## 9. Round-4 documentation sync
+
+**Date:** 2026-11-21. Documentation-only changes; no source, tests, configs or
+reports were modified.
+
+Every benchmark value in the docs was reconciled against the canonical
+`reports/evaluation_table.md` (which reproduces exactly from the current CLI and
+checkpoints, see §8.2). Changes:
+
+| File | Change |
+|---|---|
+| `docs/overview/phase_5_overview.md` | Best-of-10 ASR 1.60% → 1.80%; single-draw ER 13.43% → 13.26%; trained manifold 100.00/100.00 → 99.90/99.91; PGD box L∞ 1.9983 → 1.9991; kNN 0.67/0.62 → 0.77/0.67; FGSM "7.20% ASR" replaced with the reported FGSM/PGD values; best-of-10 "does not change ASR" corrected to +0.2 points; added per-regime ER note and canonical-table pointer; latency figures refreshed. |
+| `docs/detailed/phase_5_detailed.md` | Same table and prose corrections (ASR, ER, PGD L∞, kNN, best-of-k sentence); all latency cells synced to the report; latency-variance note corrected. |
+| `docs/overview/phase_6_overview.md` | Split rule now documents the `%3 == 2` selection/test holdout; best-of-10 1.80%; single-draw ER 13.26%; manifold ASR 99.90/99.91; L∞ 13.8967 / 35.3521; refine flood L∞ 19.73; kNN 0.77/0.67; conclusion updated; section title no longer calls the published set a holdout; latency-variance wording corrected. |
+| `docs/detailed/phase_6_detailed.md` | §5.3 names the dedicated holdout partition; §11 headers say evaluation-split packets; best-of-10 1.80%; single-draw ER 13.26%; manifold ASR 99.90/99.91; kNN 0.77/0.67; §15.3 records the correct best epochs (6 manifold / 8 additive); §15.4 flood refine L∞ 19.73; §17.1 notes the committed parity test covers the first 200 packets only; §17.3 test count and values reconciled. |
+| `docs/detailed/phase_4_detailed.md` | §6 title and rows say evaluation split; best-of-10 1.60% → 1.80%. |
+| `docs/overview/phase_4_overview.md` | Phase 6 correction note: evaluation split, best-of-10 1.80%. |
+| `docs/detailed/phase_3_detailed.md` | Historical note: evaluation split, best-of-10 1.80%. |
+| `README.md` | Budgeted numbers 1.6% / 1.8% / 3.8% and 10.4–19.7 ε; manifold RMSE 0.0779/0.0475 and kNN 0.77/0.67; evaluation protocol now includes the `%3 == 2` holdout, selection/test halves, ER caveat and canonical-table pointer. |
+| `docs/review_findings.md` | F1 status kNN updated to 0.77/0.67. |
+| `docs/implementation_plan.md` | Test count 36 → 37. |
+| `docs/final_review_findings_v2.md` | §7 F3 row and §8.3 verdict updated; this record added. |
+
+Historical records (`docs/final_review_findings.md`, the phase 0–4 logs, and the
+original review numbers inside `docs/review_findings.md`) were left as
+round-specific records; their status lines were already updated in round 3.
+
+Verification: no relative doc links broken; a row-by-row comparison of all four
+benchmark tables against `reports/evaluation_table.md` reports zero mismatches
+(the only differences are the Phase 6 overview's deliberate 2-decimal rounding
+of L∞). The test suite is unchanged at 37 passing.

@@ -86,6 +86,79 @@ def compute_roc_auc(
     return roc_auc_val, fpr, tpr, thresholds
 
 
+def wilson_interval(
+    successes: int,
+    total: int,
+    z: float = 1.96,
+) -> Tuple[float, float]:
+    """Computes the Wilson score interval for a binomial proportion.
+
+    Used to attach uncertainty to evasion counts (``ASR_cond``) where the
+    number of successes is small and the normal approximation is unreliable,
+    e.g. ``0/1000`` or ``16/1000``.
+
+    Args:
+        successes: Number of successful evasions (``k``).
+        total: Number of evaluated packets (``N``).
+        z: Standard normal quantile (1.96 for a 95% interval).
+
+    Returns:
+        ``(lower, upper)`` bounds as proportions in ``[0, 1]``. Returns
+        ``(0.0, 1.0)`` when ``total == 0`` (no information).
+
+    Raises:
+        ValueError: If counts are negative or ``successes > total``.
+    """
+    if successes < 0 or total < 0:
+        raise ValueError("successes and total must be non-negative")
+    if successes > total:
+        raise ValueError("successes cannot exceed total")
+    if total == 0:
+        return 0.0, 1.0
+
+    n = float(total)
+    p = successes / n
+    z2 = z * z
+
+    denominator = 1.0 + z2 / n
+    centre = (p + z2 / (2.0 * n)) / denominator
+    half_width = z * np.sqrt(p * (1.0 - p) / n + z2 / (4.0 * n * n)) / denominator
+
+    lower = max(0.0, centre - half_width)
+    upper = min(1.0, centre + half_width)
+    return float(lower), float(upper)
+
+
+def format_count_with_interval(
+    successes: int,
+    total: int,
+    z: float = 1.96,
+) -> str:
+    """Formats a raw count and its Wilson interval for report tables.
+
+    Example: ``format_count_with_interval(16, 1000)`` →
+    ``"16/1000 (1.60% [0.99–2.58%])"``.
+
+    Args:
+        successes: Number of successful evasions (``k``).
+        total: Number of evaluated packets (``N``).
+        z: Standard normal quantile (1.96 for a 95% interval).
+
+    Returns:
+        Human-readable ``k/N (pct [lower–upper])`` string; ``"0/0 (n/a)"``
+        when ``total == 0``.
+    """
+    if total == 0:
+        return f"{successes}/{total} (n/a)"
+
+    lower, upper = wilson_interval(successes, total, z=z)
+    pct = 100.0 * successes / total
+    return (
+        f"{successes}/{total} "
+        f"({pct:.2f}% [{lower * 100.0:.2f}–{upper * 100.0:.2f}%])"
+    )
+
+
 def format_markdown_table(
     headers: List[str],
     rows: List[List[Any]],

@@ -131,6 +131,7 @@
   "best_holdout_asr": 0.1,
   "eps": 2.0,
   "seed": 42,
+  "holdout_size": 1000,
   "generator_path": "data/attack_samples/wgan_generator.pt",
   "critic_path": "data/attack_samples/wgan_critic.pt"
 }

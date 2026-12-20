@@ -16,6 +16,29 @@ The review established three critical facts:
 
 Phase 6 fixes all three and the remaining medium/low findings.
 
+**Reproduction commands.** The full regeneration sequence is also listed in
+§10. From the project root, after Phases 1.5 and 2:
+
+```bash
+source .venv/bin/activate
+python src/defender/eval_threshold.py
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10 --manifold_shaping
+python run_pipeline.py --mode evaluate_all --samples 1000 --attack_phase both --seed 42
+python run_pipeline.py --mode pgd_attack  --attack_phase flood --samples 1000 --seed 42
+python run_pipeline.py --mode fgsm_sweep --attack_phase flood --samples 1000 --seed 42
+
+# Post-review budget sweep (details in §18)
+for eps in 1 2 4 8 16; do
+  python run_pipeline.py --mode train_wgan --eps "$eps" --seed 42 --train_epochs 10
+done
+python run_pipeline.py --mode eps_sweep --eps_values 1,2,4,8,16 --attack_phase both --seed 42
+python scripts/plot_eps_sweep.py
+python scripts/strict_eps2_table.py
+python scripts/feature_group_attribution.py --eps 16 --samples 5000 \
+    --regimes scanning,flood --attack wgan --seed 42
+```
+
 ---
 
 ## 1. Remediation map
@@ -198,9 +221,11 @@ to keep the critic near its Lipschitz optimum.
 
 ### 5.3 Held-out selection and untouched test split
 
-The evaluation split is divided into two disjoint halves: a **selection**
-holdout used every epoch, and an **untouched test** holdout scored once at the
-end. Each epoch records selection ASR/mean RMSE:
+The dedicated holdout partition (`%3 == 2`, disjoint from both the training
+partition and the published `%3 == 1` evaluation split) is divided into two
+disjoint halves: a **selection** holdout used every epoch, and an **untouched
+test** holdout scored once at the end. Each epoch records selection ASR/mean
+RMSE:
 
 ```python
 select_adv = self.generator.mutate_raw(x_select, ...)
@@ -472,6 +497,9 @@ Regenerated artifacts:
 | `data/attack_samples/wgan_manifold_critic.pt` | Separate manifold critic |
 | `reports/wgan_training_summary.json` | Additive training history and holdout summary |
 | `reports/wgan_manifold_summary.json` | Manifold training history and holdout summary |
+| `reports/feature_attribution_groups.csv` | Group-level ε = 16 attribution |
+| `reports/feature_attribution_features.csv` | Per-feature ε = 16 attribution |
+| `reports/feature_attribution_summary.md` | Readable attribution summary |
 
 The stale `pgd_benchmark.json` now reads:
 
@@ -484,7 +512,7 @@ Manifold Shaping (50 steps) ASR= 100.0 ER= 100.0
 
 ## 11. Post-fix results
 
-### Phase A — early scanning, 1,000 detected holdout packets
+### Phase A — early scanning, 1,000 detected evaluation-split packets
 
 | Attack | Draws/pkt | Mean RMSE | ASR | ER | Mean L∞ |
 |---|---:|---:|---:|---:|---:|
@@ -495,13 +523,13 @@ Manifold Shaping (50 steps) ASR= 100.0 ER= 100.0
 | PGD box ε=2 | 1.00 | 4.1601 | 2.30% | 13.88% | 1.9983 |
 | DeepFool ε≤2 | 1.00 | 4.5108 | 0.00% | 11.85% | 1.9683 |
 | PGD manifold | 1.00 | 0.0909 | 100.00% | 100.00% | 13.0325 |
-| WGAN box, 1 draw | 1.00 | 4.1925 | 1.60% | 13.43% | 1.9981 |
-| WGAN box, best-of-10 | 9.85 | 4.1883 | 1.60% | 13.43% | 1.9983 |
+| WGAN box, 1 draw | 1.00 | 4.1925 | 1.60% | 13.26% | 1.9981 |
+| WGAN box, best-of-10 | 9.85 | 4.1883 | 1.80% | 13.43% | 1.9983 |
 | WGAN box, 10-step refine | 9.68 | 1.5275 | 3.80% | 15.20% | 10.4344 |
-| WGAN manifold, trained | 1.00 | 0.0779 | 100.00% | 100.00% | 13.8967 |
+| WGAN manifold, trained | 1.00 | 0.0779 | 99.90% | 99.91% | 13.8967 |
 | WGAN manifold, untrained | 1.00 | 5.6284 | 0.00% | 11.85% | 6.1065 |
 
-### Phase B — volumetric flood, 1,000 detected holdout packets
+### Phase B — volumetric flood, 1,000 detected evaluation-split packets
 
 | Attack | Draws/pkt | Mean RMSE | ASR | ER | Mean L∞ |
 |---|---:|---:|---:|---:|---:|
@@ -538,18 +566,18 @@ Benign kNN baseline (normalised L2): 0.1383
    learned network, not the projection, is doing the work.
 2. **Realism moves in the right direction but is not solved.** Mean nearest-
    benign distance is 0.138 for benign-to-benign, 0.91/0.87 for clamp,
-   and 0.67/0.62 for the trained generator. Training improves manifold
+   and 0.77/0.67 for the trained generator. Training improves manifold
    proximity; the attack still is not a true benign sample. The critic is not
    used as the metric because it is trained against the generator and is
    therefore gameable; kNN is independent.
 3. **The budgeted WGAN is no longer zero on scanning**, rising from the broken
    checkpoint's 0.00% to 1.60%. It remains 0.00% on flood, consistent with the
    ε = 2 box being unable to bridge a ~35× dynamic range.
-4. **Best-of-k does not help because output variance is near zero**, confirming
-   conditional mode collapse. Ten feedback-refinement steps raise scanning ASR
-   to 3.80% and cut flood RMSE to 5.19, but total L∞ grows to 10.4/19.7
-   normalised units. The reviewer's predicted >80% was not reached with a
-   generator trained for one step.
+4. **Best-of-k barely helps because output variance is near zero**, confirming
+   conditional mode collapse (1.60% → 1.80% scanning). Ten feedback-refinement
+   steps raise scanning ASR to 3.80% and cut flood RMSE to 5.19, but total L∞
+   grows to 10.4/19.7 normalised units. The reviewer's predicted >80% was not
+   reached with a generator trained for one step.
 5. **DeepFool is ineffective here.** At ε ≤ 2 it matches PGD box on flood (0%)
    and is worse than PGD box on scanning (0% vs 2.30%), despite ~2 s latency.
    It is retained as a documented negative baseline.
@@ -673,14 +701,15 @@ clamp in normalised space.
 
 ### 15.3 Retraining and controls
 
-Retrained with the same protocol (seed 42, ε = 2.0, 10 epochs, best selection
-epoch 8). The untrained control uses seed 999 and the same forward.
+Retrained with the same protocol (seed 42, ε = 2.0, 10 epochs; best selection
+epoch 6 for the manifold run and 8 for the additive run). The untrained control
+uses seed 999 and the same forward.
 
 | Phase | Method | ASR | Mean RMSE | kNN→benign |
 |---|---|---:|---:|---:|
 | A | Clamp | 100% | 0.1136 | 0.9096 |
 | A | Manifold, untrained | 0.00% | 5.6284 | 32.2566 |
-| A | Manifold, trained | 100.00% | **0.0779** | **0.7661** |
+| A | Manifold, trained | 99.90% | **0.0779** | **0.7661** |
 | B | Clamp | 100% | 0.1092 | 0.8739 |
 | B | Manifold, untrained | 0.00% | 15.0501 | 83.0818 |
 | B | Manifold, trained | 100% | **0.0475** | **0.6724** |
@@ -697,7 +726,7 @@ to K steps, retaining only improvements. Ten steps:
 | Phase | 1 draw ASR / RMSE | 10-step refine ASR / RMSE | Aggregate L∞ |
 |---|---:|---:|---:|
 | A | 1.60% / 4.1925 | **3.80% / 1.5275** | 10.43 |
-| B | 0.00% / 12.2900 | **0.00% / 5.1945** | 19.81 |
+| B | 0.00% / 12.2900 | **0.00% / 5.1945** | 19.73 |
 
 Mode collapse is real — independent draws gave identical RMSE — and refinement
 materially lowers reconstruction error, but the predicted >80% ASR does not
@@ -803,7 +832,8 @@ offset 10,000, 100 packets   max abs diff 0.0
 ```
 
 `tests/test_extractor_parity.py` runs 200 packets under each implementation and
-asserts `< 1e-6` and finite output.
+asserts `< 1e-6` and finite output. (The off-zero and warm-up comparisons above
+are manual evidence; the committed test covers the first 200 packets only.)
 
 ### 17.2 Fully untouched benchmark split (F2)
 
@@ -815,8 +845,9 @@ generators were retrained; Phase A overlap with selection is now 0.
 
 - ER columns reflect the current report: 13.26/11.85 single draw, 13.43/11.85
   best-of-k, 15.20/11.85 refine.
-- Trained manifold values are 0.0779/0.0475 RMSE.
-- Test count is 36 (37 with the parity test).
+- Trained manifold values are 0.0779/0.0475 RMSE with ASR 99.90%/100.00%.
+- Best-of-10 scanning ASR is 1.80% (single draw 1.60%).
+- Test count is 37.
 - Phase 3's "necessity" claim is qualified.
 - Header is `ER (this regime, extrap.) (%)`; docs state it is phase-specific.
 
@@ -852,3 +883,80 @@ evaluate_all / clean / pgd / fgsm            all artifacts regenerated
 
 The only accepted limitation retained is that TTL is not present in AfterImage
 and therefore remains documented rather than enforced.
+
+---
+
+## 18. Budget sweep (post-review)
+
+The single-budget presentation is now complemented by
+`--mode eps_sweep`, which evaluates four budgets plus a 16 pilot without
+altering the canonical ε = 2 table:
+
+```bash
+for eps in 1 2 4 8 16; do
+  python run_pipeline.py --mode train_wgan --eps "$eps" --seed 42
+done
+python run_pipeline.py --mode eps_sweep --eps_values 1,2,4,8,16 \
+    --attack_phase both --seed 42
+python scripts/plot_eps_sweep.py
+python scripts/strict_eps2_table.py
+python scripts/feature_group_attribution.py --eps 16 --samples 5000 \
+    --regimes scanning,flood --attack wgan --seed 42
+```
+
+Design points:
+
+- Checkpoints are ε-keyed (`wgan_generator_eps{1.0,4.0,8.0}.pt`); ε = 2 keeps
+  the canonical filenames. Critic and training-summary names follow the same
+  suffix.
+- Every ε point uses 5,000 detected evaluation-split packets, uniform across
+  methods; every row reports `k / N` and a Wilson 95% interval.
+- PGD uses `step_size = ε / 10` (50 steps), so the budget is reachable at
+  ε = 8; this makes its ε = 2 result (0.44%) differ from the canonical
+  ε / 40 run (2.30%).
+- DeepFool is bounded at ε and replaces the untrained-WGAN control.
+- Unbudgeted references (clamp, manifold PGD/generator, feedback refine) use
+  the same 5,000-packet pool, so their distortion is comparable to the
+  budgeted rows rather than measured on an easier 1,000-packet prefix.
+
+Results:
+
+| Regime | FGSM | PGD-50 | DeepFool | WGAN 1 draw | WGAN best-of-10 |
+|---|---|---|---|---|---|
+| Scanning (1/2/4/8/16) | 0 / 0 / 0 / 0 / 0% | 0.18 / 0.44 / 1.06 / 0.98 / 0.60% | 0 / 0 / 0 / 0 / 0% | 0.08 / 0.32 / 1.00 / 4.86 / 27.32% | 0.08 / 0.38 / 1.04 / 5.06 / 28.54% |
+| Flood (1/2/4/8/16) | 0 / 0 / 0 / 0 / 0% | 0 / 0 / 0 / 0 / 0.02% | 0 / 0 / 0 / 0 / 0% | 0 / 0 / 0 / 0 / 0.92% | 0 / 0 / 0 / 0 / 1.02% |
+
+The strict ε = 2 table at N = 5,000 gives 0.32% single draw and 0.38%
+best-of-10 on scanning, and stays 0% on flood; the first 1,000 packets
+reproduce the canonical 1.60% / 1.80%. The full counts, intervals and
+unbudgeted references are in `reports/eps_sweep_summary.md`; figures are under
+`reports/figures/`.
+
+### 18.1 Feature-group attribution at ε = 16
+
+`scripts/feature_group_attribution.py` re-runs the additive WGAN and decomposes
+the realised displacement by AfterImage block, statistic, and decay window for
+the unselected sample and all four success/stall cells. It derives the 100-D
+map from `netStat().getNetStatHeaders()` and writes
+`reports/feature_attribution_{groups,features}.csv` plus
+`reports/feature_attribution_summary.md`.
+
+| Regime / outcome | n | Rate L1 share | Rate L2 share | λ = 0.1 rate saturation |
+|---|---:|---:|---:|---:|
+| Scanning all | 5,000 | 93.3% | 99.5% | 56.5% |
+| Scanning success | 1,366 | 89.4% | 99.0% | 12.2% |
+| Scanning stall | 3,634 | 94.8% | 99.7% | 73.1% |
+| Flood all | 5,000 | 93.8% | 99.8% | 73.2% |
+| Flood success | 46 | 90.6% | 99.4% | 13.6% |
+| Flood stall | 4,954 | 93.8% | 99.8% | 73.7% |
+
+Packet-rate (`weight`) channels carry almost all displacement; jitter and size
+variance contribute 0.9–2.3% of L1. Scanning successes reach 108–132% of the
+envelope-required movement at every rate window. Flood stalls already reach
+102–109% at λ = 5, 3, 1 but only 56–59% at λ = 0.1 and 0.01, where most entries
+sit at the ε ceiling. Sign alignment is 99.7–100% and cosine similarity
+0.96–0.997, so the failure is magnitude-limited, not direction-limited.
+The suite is now 47 tests (`pytest -q`: 47 passed), including CPU-only checks
+that the parsed feature map matches the extractor headers and constraint
+indices, alignment metrics use the signed required displacement, and Markdown
+table cells escape literal pipe characters.

@@ -2,6 +2,25 @@
 
 This document provides an exhaustive, granular engineering record of all data sourcing, hashing, parsing commands, file structural validations, and integrity audits executed during Phase 0.5.
 
+**Reproduction commands.** From the project root:
+
+```bash
+mkdir -p data/raw data/processed data/attack_samples
+unzip -q Kitsune-py/mirai.zip -d data/raw/
+curl -s -L "https://raw.githubusercontent.com/zyyrrr/attack-defense/master/mirai_labels.csv" \
+  -o data/raw/mirai_labels.csv
+/usr/bin/tshark -r data/raw/mirai.pcap -T fields \
+  -e frame.time_epoch -e frame.len -e eth.src -e eth.dst \
+  -e ip.src -e ip.dst -e tcp.srcport -e tcp.dstport \
+  -e udp.srcport -e udp.dstport -e icmp.type -e icmp.code \
+  -e arp.opcode -e arp.src.hw_mac -e arp.src.proto_ipv4 \
+  -e arp.dst.hw_mac -e arp.dst.proto_ipv4 -e ipv6.src -e ipv6.dst \
+  -E header=y -E occurrence=f > data/raw/mirai.pcap.tsv
+```
+
+The field order matters: `FeatureExtractor.py` reads the TSV by column
+position. See §4.2 for the expected line count and header.
+
 ---
 
 ## 1. Storage Architecture Setup

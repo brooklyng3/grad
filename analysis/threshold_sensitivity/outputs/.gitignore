@@ -1,0 +1,3 @@
+# The repository's root .gitignore ignores *.csv globally. Keep these
+# reproducibility tables in the analysis output directory.
+!*.csv

@@ -50,8 +50,11 @@ def test_cli_help_exposes_phase6_flags():
         "--pgd_eps",
         "--refine_steps",
         "--labels_path",
+        "--eps_values",
+        "--holdout_size",
     ):
         assert flag in out
+    assert "eps_sweep" in out
 
 
 def test_sampler_uses_only_eval_split():
@@ -140,6 +143,105 @@ def test_zero_sample_and_batch_are_clamped(tmp_path):
         text=True,
         env={**os.environ, "PYTHONPATH": "."},
     )
+
+
+def test_eps_sweep_emits_counts_and_intervals(tmp_path):
+    import csv
+
+    output = tmp_path / "reports"
+    subprocess.run(
+        [
+            sys.executable,
+            "run_pipeline.py",
+            "--mode",
+            "eps_sweep",
+            "--eps_values",
+            "2,4",
+            "--attack_phase",
+            "scanning",
+            "--output_dir",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": "."},
+    )
+    csv_path = output / "eps_sweep_scanning.csv"
+    with csv_path.open(newline="") as f:
+        rows = list(csv.DictReader(f))
+
+    assert {
+        "method",
+        "nominal_eps",
+        "sample_size",
+        "successes",
+        "asr_cond_pct",
+        "wilson_low_pct",
+        "wilson_high_pct",
+    }.issubset(rows[0].keys())
+
+    by_method = {row["method"]: row for row in rows}
+    for method in ("FGSM", "PGD-50 (Box)", "DeepFool bounded"):
+        sizes = {
+            row["nominal_eps"]: row["sample_size"]
+            for row in rows
+            if row["method"] == method
+        }
+        assert sizes == {"2": "5000", "4": "5000"}
+
+    eps2 = {row["method"]: row for row in rows if row["nominal_eps"] == "2"}
+    assert eps2["WGAN 1 draw"]["sample_size"] == "5000"
+    assert eps2["WGAN best-of-k"]["sample_size"] == "5000"
+    for method in (
+        "Envelope clamp only",
+        "PGD manifold",
+        "Manifold trained",
+        "WGAN 10-step refine",
+    ):
+        assert by_method[method]["sample_size"] == "5000"
+    assert by_method["Envelope clamp only"]["nominal_eps"] == ""
+    assert "Untrained WGAN" not in by_method
+
+    for row in rows:
+        asr = float(row["asr_cond_pct"])
+        low = float(row["wilson_low_pct"])
+        high = float(row["wilson_high_pct"])
+        assert 0.0 <= low <= asr <= high <= 100.0
+        assert int(row["successes"]) <= int(row["sample_size"])
+
+
+def test_train_wgan_keys_checkpoints_and_summary_by_eps(tmp_path):
+    checkpoint_dir = tmp_path / "attack_samples"
+    output = tmp_path / "reports"
+    subprocess.run(
+        [
+            sys.executable,
+            "run_pipeline.py",
+            "--mode",
+            "train_wgan",
+            "--eps",
+            "4",
+            "--train_epochs",
+            "0",
+            "--checkpoint_dir",
+            str(checkpoint_dir),
+            "--output_dir",
+            str(output),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": "."},
+    )
+    assert (checkpoint_dir / "wgan_generator_eps4.0.pt").exists()
+    assert (checkpoint_dir / "wgan_critic_eps4.0.pt").exists()
+    assert (checkpoint_dir / "wgan_generator_eps4.0.meta.json").exists()
+    summary = output / "wgan_training_summary_eps4.0.json"
+    assert summary.exists()
+    data = json.loads(summary.read_text())
+    assert data["eps"] == 4.0
+    assert data["holdout_size"] == 1000
 
 
 def test_evaluate_all_emits_full_row_set(tmp_path):

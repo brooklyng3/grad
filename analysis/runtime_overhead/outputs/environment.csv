@@ -1,0 +1,16 @@
+item,value
+python,3.12.3
+torch,2.5.1+cu121
+torch_cuda,12.1
+cudnn,90100
+device_type,cuda
+platform,Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.39
+kernel,6.6.87.2-microsoft-standard-WSL2
+cpu,Intel(R) Core(TM) i5-9400F CPU @ 2.90GHz
+logical_cpus,6
+wsl2,true
+gpu,NVIDIA GeForce GTX 1660 SUPER
+gpu_capability,7.5
+gpu_total_memory_mib,6143.7
+peak_vram_allocated_mib,19.7
+peak_vram_reserved_mib,24.0

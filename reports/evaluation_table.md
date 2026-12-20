@@ -1,5 +1,9 @@
 # Final Comparative Benchmark Summary
 
+> Canonical ε = 2 snapshot. The separate budget sweep over
+> ε ∈ {1, 2, 4, 8} lives in `reports/eps_sweep_summary.md` and
+> `reports/eps_sweep_*.csv`; this table remains the reference result.
+
 ## Phase A: Reconnaissance / Scanning Traffic (Early Attack)
 
 | Paradigm / Attack | Perturbation Constraint | Draws/pkt | Mean Attack RMSE | Conditional ASR (%) | ER (this regime, extrap.) (%) | Mean Linf | kNN->benign (norm. L2) | Latency (ms / 1k pkts) |

@@ -31,8 +31,9 @@ This document provides a high-level executive summary of the closed-loop adversa
 > **Phase 6 corrections.** The original run trained at ε = 0.05 but evaluated
 > at ε = 2.0, and its "holdout" evaluation used training samples. After the
 > fixes (shared persisted ε, disjoint stratified split, holdout selection,
-> `n_critic`), the budgeted WGAN reaches 1.60% on the scanning holdout and 0.00%
-> on flood, with 0.10% on the all-regime holdout. After removing the post-hoc
+> `n_critic`), the budgeted WGAN reaches 1.60% on the scanning evaluation split
+> (1.80% with best-of-10) and 0.00% on flood, with 0.10% on the all-regime
+> holdout. After removing the post-hoc
 > clamp, the trained manifold generator reaches 99.9–100% at RMSE 0.0779/0.0475,
 > beating the naive clamp (0.114/0.109), while the untrained generator scores
 > 0%. Full log: `phase_6_detailed.md`.

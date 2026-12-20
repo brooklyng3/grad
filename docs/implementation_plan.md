@@ -142,7 +142,7 @@ flowchart TD
 - **Tasks Completed:**
   1. Implemented `src/utils/metrics.py`: Detection metrics (ROC-AUC, Precision, Recall/TPR, FPR, F1, Accuracy), distortion trade-off curves, markdown tables, JSON/CSV exporters.
   2. Implemented root CLI runner `run_pipeline.py`: Supports 5 execution modes (`evaluate_clean`, `fgsm_sweep`, `pgd_attack`, `train_wgan`, `evaluate_all`).
-  3. Implemented `tests/test_metrics.py` (22 tests at the time; 36 after final remediation).
+  3. Implemented `tests/test_metrics.py` (22 tests at the time; 37 after final remediation).
   4. Generated comprehensive benchmark reports in `reports/`.
   5. Documented in `docs/overview/phase_5_overview.md` and `docs/detailed/phase_5_detailed.md`.
 

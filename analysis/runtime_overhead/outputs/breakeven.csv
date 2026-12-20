@@ -1,0 +1,61 @@
+comparison_type,wgan_variant,alternative,timing_mode,training_scope,training_seconds,alt_forward_per_pkt,wgan_forward_per_pkt,forward_gap,alt_backward_per_pkt,wgan_backward_per_pkt,backward_gap,alt_ms_per_pkt,wgan_ms_per_pkt,wall_gap_ms_per_pkt,n_star_fwd,n_star_bwd,n_star_wall,note
+query,WGAN 1-draw,FGSM,hardware_independent,timed_loop,n/a,2.000000,1.000000,1.000000,1.000000,0.000000,1.000000,n/a,n/a,n/a,109840,99840,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN 1-draw,FGSM,hardware_independent,full_train_loop,n/a,2.000000,1.000000,1.000000,1.000000,0.000000,1.000000,n/a,n/a,n/a,137840,99840,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN 1-draw,PGD-50,hardware_independent,timed_loop,n/a,51.000000,1.000000,50.000000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2197,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN 1-draw,PGD-50,hardware_independent,full_train_loop,n/a,51.000000,1.000000,50.000000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2757,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN 1-draw,DeepFool bounded,hardware_independent,timed_loop,n/a,51.000000,1.000000,50.000000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2197,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN 1-draw,DeepFool bounded,hardware_independent,full_train_loop,n/a,51.000000,1.000000,50.000000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2757,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,FGSM,hardware_independent,timed_loop,n/a,2.000000,7.670000,-5.670000,1.000000,0.000000,1.000000,n/a,n/a,n/a,n/a,99840,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,FGSM,hardware_independent,full_train_loop,n/a,2.000000,7.670000,-5.670000,1.000000,0.000000,1.000000,n/a,n/a,n/a,n/a,99840,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,PGD-50,hardware_independent,timed_loop,n/a,51.000000,7.670000,43.330000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2535,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,PGD-50,hardware_independent,full_train_loop,n/a,51.000000,7.670000,43.330000,50.000000,0.000000,50.000000,n/a,n/a,n/a,3182,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,DeepFool bounded,hardware_independent,timed_loop,n/a,51.000000,7.670000,43.330000,50.000000,0.000000,50.000000,n/a,n/a,n/a,2535,1997,n/a,N* uses measured streaming mean per-packet counts.
+query,WGAN best-of-10,DeepFool bounded,hardware_independent,full_train_loop,n/a,51.000000,7.670000,43.330000,50.000000,0.000000,50.000000,n/a,n/a,n/a,3182,1997,n/a,N* uses measured streaming mean per-packet counts.
+wall,WGAN 1-draw,FGSM,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.055652,0.121231,n/a,n/a,804335,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.055652,0.121231,n/a,n/a,700566,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.055652,0.121231,n/a,n/a,664519,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.055652,0.121231,n/a,n/a,847970,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,13.623235,28.915738,n/a,n/a,3373,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,13.623235,28.915738,n/a,n/a,2938,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,13.623235,28.915738,n/a,n/a,2787,WGAN total = training + inference.
+wall,WGAN 1-draw,FGSM,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,13.623235,28.915738,n/a,n/a,3556,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.055652,6.516457,n/a,n/a,14964,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.055652,6.516457,n/a,n/a,13034,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.055652,6.516457,n/a,n/a,12363,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.055652,6.516457,n/a,n/a,15776,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,13.623235,1729.817325,n/a,n/a,57,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,13.623235,1729.817325,n/a,n/a,50,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,13.623235,1729.817325,n/a,n/a,47,WGAN total = training + inference.
+wall,WGAN 1-draw,PGD-50,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,13.623235,1729.817325,n/a,n/a,60,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.055652,8.663752,n/a,n/a,11255,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.055652,8.663752,n/a,n/a,9803,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.055652,8.663752,n/a,n/a,9299,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.055652,8.663752,n/a,n/a,11866,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,13.623235,1933.162576,n/a,n/a,51,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,13.623235,1933.162576,n/a,n/a,44,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,13.623235,1933.162576,n/a,n/a,42,WGAN total = training + inference.
+wall,WGAN 1-draw,DeepFool bounded,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,13.623235,1933.162576,n/a,n/a,54,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.548454,-0.371571,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.548454,-0.371571,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.548454,-0.371571,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,0.176883,0.548454,-0.371571,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,118.005156,-75.466182,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,118.005156,-75.466182,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,118.005156,-75.466182,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,FGSM,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,42.538974,118.005156,-75.466182,n/a,n/a,n/a,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.548454,6.023656,n/a,n/a,16188,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.548454,6.023656,n/a,n/a,14100,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.548454,6.023656,n/a,n/a,13374,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,6.572110,0.548454,6.023656,n/a,n/a,17067,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,118.005156,1625.435404,n/a,n/a,60,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,118.005156,1625.435404,n/a,n/a,53,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,118.005156,1625.435404,n/a,n/a,50,WGAN total = training + inference.
+wall,WGAN best-of-10,PGD-50,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,1743.440560,118.005156,1625.435404,n/a,n/a,64,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,batched_amortized,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.548454,8.170951,n/a,n/a,11934,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,batched_amortized,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.548454,8.170951,n/a,n/a,10395,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,batched_amortized,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.548454,8.170951,n/a,n/a,9860,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,batched_amortized,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,8.719405,0.548454,8.170951,n/a,n/a,12582,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,stream_wall_mean,primary_median,97.510000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,118.005156,1828.780655,n/a,n/a,54,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,stream_wall_mean,eps16_exact,84.930000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,118.005156,1828.780655,n/a,n/a,47,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,stream_wall_mean,range_low,80.560000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,118.005156,1828.780655,n/a,n/a,45,WGAN total = training + inference.
+wall,WGAN best-of-10,DeepFool bounded,stream_wall_mean,range_high,102.800000,n/a,n/a,n/a,n/a,n/a,n/a,1946.785811,118.005156,1828.780655,n/a,n/a,57,WGAN total = training + inference.

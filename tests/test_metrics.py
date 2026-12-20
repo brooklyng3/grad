@@ -10,9 +10,11 @@ import pytest
 from src.utils.metrics import (
     compute_detection_metrics,
     compute_roc_auc,
+    format_count_with_interval,
     format_markdown_table,
     export_metrics_json,
     export_metrics_csv,
+    wilson_interval,
 )
 
 
@@ -61,6 +63,49 @@ def test_format_markdown_table():
     assert "| :--- | :---: | :---: |" in table
     assert "| Baseline | 0.0000 | 0.0000 |" in table
     assert "| FGSM | 15.5000 | 0.2500 |" in table
+
+
+def test_wilson_interval_known_values():
+    # 0/1000: one-sided upper bound ~0.383% at 95%
+    lower, upper = wilson_interval(0, 1000)
+    assert lower == 0.0
+    assert pytest.approx(upper, abs=1e-6) == 0.0038269
+
+    # 16/1000: 1.6% with 95% interval [0.987%, 2.583%]
+    lower, upper = wilson_interval(16, 1000)
+    assert pytest.approx(lower, abs=1e-6) == 0.0098722
+    assert pytest.approx(upper, abs=1e-6) == 0.0258323
+
+    # Intervals always contain the point estimate and stay within [0, 1]
+    for successes, total in [(0, 5000), (1, 5000), (178, 1000), (1000, 1000)]:
+        lower, upper = wilson_interval(successes, total)
+        assert 0.0 <= lower <= successes / total <= upper <= 1.0
+
+    # Degenerate sample: no information
+    assert wilson_interval(0, 0) == (0.0, 1.0)
+
+
+def test_wilson_interval_narrower_with_lower_confidence():
+    # z = 1.645 (90%) must give a strictly narrower interval than z = 1.96
+    lower_90, upper_90 = wilson_interval(16, 1000, z=1.645)
+    lower_95, upper_95 = wilson_interval(16, 1000, z=1.96)
+    assert lower_90 > lower_95
+    assert upper_90 < upper_95
+
+
+def test_wilson_interval_validation():
+    with pytest.raises(ValueError):
+        wilson_interval(-1, 1000)
+    with pytest.raises(ValueError):
+        wilson_interval(10, -5)
+    with pytest.raises(ValueError):
+        wilson_interval(11, 10)
+
+
+def test_format_count_with_interval():
+    assert format_count_with_interval(0, 1000) == "0/1000 (0.00% [0.00–0.38%])"
+    assert format_count_with_interval(16, 1000) == "16/1000 (1.60% [0.99–2.58%])"
+    assert format_count_with_interval(0, 0) == "0/0 (n/a)"
 
 
 def test_export_metrics(tmp_path):

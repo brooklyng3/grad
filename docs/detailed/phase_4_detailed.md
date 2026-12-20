@@ -2,6 +2,23 @@
 
 This document provides an exhaustive, granular engineering record of the closed-loop adversarial feedback training, the composite hinge evasion loss formulation, evaluation metric decoupling, and the comparative experimental benchmarks executed during Phase 4.
 
+**Reproduction commands.** From the project root, after Phases 1.5 and 2:
+
+```bash
+source .venv/bin/activate
+
+# 1. Verify the evaluator and feedback loop
+pytest tests/test_pipeline.py -q
+
+# 2. Train both generator modes with the Phase 6 protocol
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10 --manifold_shaping
+```
+
+Outputs: `data/attack_samples/wgan_generator.pt` and
+`wgan_manifold_generator.pt`, each with a `.meta.json`, plus
+`reports/wgan_training_summary.json` / `wgan_manifold_summary.json`.
+
 ---
 
 ## 1. System Environment & Execution Baseline
@@ -104,7 +121,7 @@ Where:
 
 ---
 
-## 6. Phase 6 Corrected Results (disjoint holdout, ε = 2.0)
+## 6. Phase 6 Corrected Results (disjoint evaluation split, ε = 2.0)
 
 The additive generator was retrained with the corrected protocol. Best epoch was
 selected by held-out ASR; training and evaluation both used ε = 2.0.
@@ -113,10 +130,10 @@ selected by held-out ASR; training and evaluation both used ε = 2.0.
 |---|---:|
 | Original saved checkpoint, any ε including training window | 0.00% |
 | Corrected training, final disjoint holdout (spread over all attacks) | 0.10% |
-| Corrected generator, Phase A scanning holdout | **1.60%** |
-| Corrected generator, Phase B flood holdout | **0.00%** |
-| Corrected generator, scanning holdout, best-of-10 draws | **1.60%** (9.85 draws/pkt) |
-| Corrected generator, scanning holdout, 10-step refine | **3.80%** (aggregate L∞ 10.43) |
+| Corrected generator, Phase A scanning evaluation split | **1.60%** |
+| Corrected generator, Phase B flood evaluation split | **0.00%** |
+| Corrected generator, scanning evaluation split, best-of-10 draws | **1.80%** (9.85 draws/pkt) |
+| Corrected generator, scanning evaluation split, 10-step refine | **3.80%** (aggregate L∞ 10.43) |
 
 The budgeted WGAN is therefore no longer non-functional, but it remains far
 weaker than the unbudgeted manifold attack (100%). After removing the post-hoc

@@ -7,14 +7,17 @@ reports evasion, distortion, latency, and detection metrics.
 
 ## Important result qualification
 
-The **budgeted** WGAN (additive mode, ε·s box) is weak: 1.9% scanning and 0%
-flood ASR. Ten feedback-refinement steps raise scanning to 3.9% and cut flood
-RMSE from 13.5 to 5.4, but aggregate perturbation grows to 11–20 ε.
+The **budgeted** WGAN (additive mode, ε·s box) is weak at the canonical ε = 2:
+1.6% scanning (1.8% with best-of-10) and 0% flood ASR. At ε = 16 it reaches
+27.32% / 0.92%; see the budget sweep below. Ten feedback-refinement steps raise scanning
+to 3.8% and cut flood RMSE from 13.5 to 5.19, but aggregate perturbation grows
+to 10.4–19.7 ε.
 
 The **manifold** WGAN is unbudgeted and now learns the target step itself (no
-post-hoc clamp). It reaches 99.9–100% evasion with lower RMSE than the naive clamp
-(0.037 vs 0.109 on flood) and closer benign-neighbour distance (0.62 vs 0.87),
-while an untrained generator scores 0%. The pipeline still reports the controls:
+post-hoc clamp). It reaches 99.9–100% evasion with lower RMSE than the naive
+clamp (0.0779 vs 0.1136 scanning, 0.0475 vs 0.1092 flood) and closer
+benign-neighbour distance (0.77/0.67 vs 0.91/0.87), while an untrained generator
+scores 0%. The pipeline still reports the controls:
 
 - `Envelope Clamp Only` — projection with no generator at all
 - `WGAN-GP (Manifold, untrained)` — random weights, same forward
@@ -30,7 +33,7 @@ configs/                 YAML configuration
 data/raw/                PCAP, TSV dissection, labels (not committed)
 data/processed/          memmapped features and model (not committed)
 data/attack_samples/     generator/critic checkpoints + training metadata
-scripts/                 feature extraction and defender training
+scripts/                 extraction, training, sweep and attribution utilities
 src/defender/            differentiable KitNET, threshold calibration
 src/attacker/            FGSM, PGD, DeepFool, WGAN-GP generator/critic
 src/pipeline/            evaluator and closed-loop feedback training
@@ -92,7 +95,33 @@ python run_pipeline.py --mode evaluate_all --samples 1000 --attack_phase both --
 python run_pipeline.py --mode evaluate_clean --seed 42
 python run_pipeline.py --mode fgsm_sweep --attack_phase flood --samples 1000 --seed 42
 python run_pipeline.py --mode pgd_attack --attack_phase flood --samples 1000 --seed 42
+
+# Budget sweep: one checkpoint per epsilon, then sweep both regimes
+# (16 is the pilot point added because flood was still null at 8)
+for eps in 1 2 4 8 16; do
+  python run_pipeline.py --mode train_wgan --eps "$eps" --seed 42
+done
+python run_pipeline.py --mode eps_sweep --eps_values 1,2,4,8,16 \
+    --attack_phase both --seed 42
+python scripts/plot_eps_sweep.py
+python scripts/strict_eps2_table.py    # strict L∞ <= 2 table, N = 5,000
+
+# Per-feature attribution at the ε = 16 pilot (all outcome cells)
+python scripts/feature_group_attribution.py --eps 16 --samples 5000 \
+    --regimes scanning,flood --attack wgan --seed 42
 ```
+
+The sweep writes `reports/eps_sweep_{scanning,flood}.csv` and figures under
+`reports/figures/`; `reports/eps_sweep_summary.md` records the strict ε = 2
+table and the per-budget results. Every budget point uses 5,000 packets.
+
+`scripts/feature_group_attribution.py` re-runs one attack and writes
+`reports/feature_attribution_{groups,features}.csv` plus
+`reports/feature_attribution_summary.md`. It breaks realised displacement down
+by AfterImage block, statistic, and decay window for the unselected sample and
+for success/stall cells. The default ε = 16 run shows packet-rate channels
+carry 89–94% of L1 displacement (99–99.8% of L2); flood stalls saturate the
+long-window rate channels while scanning successes do not.
 
 All evaluation runs are seeded. The `--eps` value used at training is stored in
 `data/attack_samples/*.meta.json` and reused at evaluation, so the two cannot
@@ -103,10 +132,14 @@ drift apart silently.
 - Benign packets after grace period 55,000 are split by parity: even indices
   calibrate θ, odd indices measure FPR out-of-sample. They never overlap.
 - Attack packets are split by `(index - 121,621) % 3`: remainder 0 trains,
-  remainder 1 evaluates. Training and evaluation attack samples never overlap.
+  remainder 1 is the published evaluation split, remainder 2 is reserved for
+  checkpoint selection/test. No two partitions overlap.
 - Training draws half its attacks from the early scanning window and half
   spread across the whole capture, so flood traffic is represented.
-- The best generator epoch is selected by held-out ASR.
+- The best generator epoch is selected by held-out ASR on the selection half
+  of the `%3 == 2` partition; the reported ASR uses the untouched other half.
+- The canonical benchmark table is `reports/evaluation_table.md`. ER is a
+  per-regime extrapolation, so Phase A and Phase B values differ.
 
 ## Testing
 

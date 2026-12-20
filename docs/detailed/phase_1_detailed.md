@@ -2,6 +2,21 @@
 
 This document provides an exhaustive, granular engineering record of all directory tree scaffolding, YAML schemas, mathematical perturbation operators, signed feature invariant enforcement, the differentiable PyTorch KitNET wrapper, and unit test suites created during Phase 1.
 
+**Reproduction commands.** From the project root:
+
+```bash
+mkdir -p configs src/defender src/attacker src/pipeline src/utils tests scripts docs/overview docs/detailed
+touch src/__init__.py src/defender/__init__.py src/attacker/__init__.py \
+      src/pipeline/__init__.py src/utils/__init__.py tests/__init__.py
+# place the configs/, src/, tests/, .flake8 and pytest.ini files from this repository
+flake8 src/ tests/
+black --check src/ tests/
+pytest
+```
+
+Expected: `9 passed` for the two Phase 1 test files, or **37 passed** for the
+full suite after later phases.
+
 ---
 
 ## 1. Directory Tree & Module Scaffolding
@@ -43,9 +58,6 @@ data:
   processed_features: "data/processed/mirai_features.npy"
   model_weights: "data/processed/kitsune_mirai_model.pkl"
   packet_limit: null
-
-device: "cuda"
-batch_size: 128
 ```
 
 ### 2.2. Attacker Engine Configuration (`configs/wgan_config.yaml`)
@@ -63,21 +75,28 @@ wgan:
   b2: 0.9
 
 perturbation:
-  eps_linf: 2.0   # was 0.05 before Phase 6
-  delta_l2: 1.0
-  max_iterations: 100
-  step_size: 0.01
+  # Shared by WGAN training and evaluation (persisted in checkpoint metadata).
+  eps_linf: 2.0
+  max_iterations: 50
+  step_size: 0.1
+  best_of_k_retries: 10
 
 data:
   processed_features: "data/processed/mirai_features.npy"
   labels: "data/raw/mirai_labels.csv"
-  output_samples: "data/attack_samples/perturbed_mirai.npy"
 
 training:
   batch_size: 128
   epochs: 50
   device: "cuda"
 ```
+
+> **Phase 6 revision.** These snippets match the committed `configs/` files.
+> The Phase 1 draft of `wgan_config.yaml` used `delta_l2: 1.0`,
+> `max_iterations: 100`, `step_size: 0.01`, and an `output_samples` key;
+> Phase 6 replaced the iteration settings with the shared 50-step / 0.1-step
+> configuration and added `best_of_k_retries`, and the two unused keys were
+> dropped. Copy the committed files rather than retyping these blocks.
 
 ---
 
@@ -132,11 +151,40 @@ The original `Kitsune-py` KitNET implementation is written in pure NumPy, operat
   - `test_l2_projection_numpy` & `test_l2_projection_torch`
   - `test_afterimage_signed_features_preserved`: Confirms negative Covariance and $[-1.0, 1.0]$ PCCs are preserved.
   - `test_apply_combined_constraints_torch`
+  - `test_mtu_and_iat_bounds_enforced` (added in Phase 6): Confirms the MTU
+    (≤ 1500 bytes) and IAT (≥ 0) bounds are applied to the corresponding
+    feature channels.
 - `tests/test_torch_kitnet.py`:
   - `test_pytorch_kitnet_numerical_parity`: Verifies that `PyTorchKitNET` output matches `Kitsune-py` NumPy `kitnet.execute(x)` within numerical tolerance ($\text{atol} = 10^{-4}$).
   - `test_pytorch_kitnet_autograd_gradients`: Verifies that calling `.backward()` on the reconstruction error computes valid, non-zero gradients on input features $\frac{\partial \text{RMSE}}{\partial \mathbf{x}}$.
 
 ### 5.2. Test Execution Log
+
+The lint and test profiles are defined in two repo-root files. Copy both when
+reconstructing the project: without `.flake8`, flake8 falls back to its
+79-column default and reports spurious `E501` errors on black-formatted
+(88-column) code. `pytest.ini` puts both the repo root and `Kitsune-py` on the
+import path and limits collection to `tests/`.
+
+```ini
+# .flake8
+[flake8]
+max-line-length = 88
+extend-ignore = E203, W503
+exclude = .venv, Kitsune-py, build, dist
+```
+
+```ini
+# pytest.ini
+[pytest]
+pythonpath = . Kitsune-py
+testpaths = tests
+```
+
+`Kitsune-py` is on the import path because tests that load the pickled model
+unpickle a `KitNET.KitNET` instance. Listing it here lets every test file run in
+isolation, not only as part of the full suite.
+
 ```bash
 source .venv/bin/activate
 flake8 src/ tests/
@@ -145,16 +193,22 @@ pytest
 ```
 #### Output:
 ```text
-All done! 10 files would be left unchanged.
+All done! ✨ 🍰 ✨
+26 files would be left unchanged.
 ============================= test session starts ==============================
 platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
 rootdir: /home/brooklyng3/projects/grad
 configfile: pytest.ini
-testpaths: tests
-collected 8 items
+plugins: platformdirs-4.14.5
+collected 9 items
 
-tests/test_constraints.py ......                                         [ 75%]
+tests/test_constraints.py .......                                        [ 77%]
 tests/test_torch_kitnet.py ..                                            [100%]
 
-============================== 8 passed in 2.84s ===============================
+============================== 9 passed in 2.49s ===============================
 ```
+
+The Phase 1 run recorded 8 tests over 10 files; Phase 6 added
+`test_mtu_and_iat_bounds_enforced` to `tests/test_constraints.py`, so the pair
+now collects **9** tests. The Phase 1 tree was smaller than the current one,
+hence the higher `black` file count.

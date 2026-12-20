@@ -2,6 +2,18 @@
 
 This document provides an exhaustive, granular engineering record of the mathematical threshold calibration, empirical distribution audits, GPU batch throughput, False Positive Rate verification, and clean attack evasion benchmarking executed during Phase 2.
 
+**Reproduction commands.** From the project root, after Phase 1.5:
+
+```bash
+source .venv/bin/activate
+python src/defender/eval_threshold.py
+```
+
+No arguments. It reads the config, model, features and labels; prints the
+calibration and clean-attack metrics; and writes
+`data/processed/threshold_config.yaml`. Expected values: θ = `0.455986`, FPR =
+`0.0961%`, TPR = `88.15%`.
+
 ---
 
 ## 1. System Environment & Execution Baseline

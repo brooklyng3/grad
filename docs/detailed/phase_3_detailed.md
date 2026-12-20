@@ -2,6 +2,27 @@
 
 This document provides an exhaustive, granular engineering record of the mathematical formulation, normalized latent generation, Lipschitz gradient penalties, autograd descent mechanisms, and baseline evasion sweeps developed during Phase 3.
 
+**Reproduction commands.** Phase 3 has no standalone script; the attacker
+modules are exercised through the test suite and the pipeline CLI. From the
+project root, after Phases 1.5 and 2:
+
+```bash
+source .venv/bin/activate
+
+# 1. Verify the attacker components (FGSM, DeepFool, generator, critic)
+pytest tests/test_attacker.py -q          # 7 passed
+
+# 2. Reproduce gradient-attack reports
+python run_pipeline.py --mode fgsm_sweep --attack_phase scanning --samples 1000 --seed 42
+python run_pipeline.py --mode pgd_attack  --attack_phase scanning --samples 1000 --seed 42
+```
+
+Outputs: `reports/fgsm_tradeoff.csv` and `reports/pgd_benchmark.json`. WGAN-GP
+training is driven by the Phase 4 feedback loop
+(`run_pipeline.py --mode train_wgan`). The 500-packet numbers in §4 are the
+historical Phase 3 batch results; the canonical benchmark is
+`reports/evaluation_table.md`.
+
 ---
 
 ## 1. System Environment & Module Architecture
@@ -125,7 +146,7 @@ We evaluated FGSM, standard multi-step PGD, and Manifold Traffic-Shaping PGD on 
 | **Manifold PGD** | 50 steps, $\alpha = 0.05 \cdot \mathbf{s}$, $[\mathbf{min}, \mathbf{max}]$ | **$0.0974$** | **$100.00\%$** |
 | **WGAN-GP (Prototype)** | 50 steps, $\lambda_{\text{evade}} = 30$, $\epsilon = 2.0$ | **$0.5355$** | **$53.12\%$** |
 
-*Historical note:* this prototype number is in-sample and was not reproduced by the saved Phase 4 checkpoint. After the Phase 6 fixes (shared ε, disjoint split, holdout selection, `n_critic`), the budgeted WGAN reaches 1.60% conditional ASR on the scanning holdout and 0.00% on flood. See `phase_6_detailed.md`.
+*Historical note:* this prototype number is in-sample and was not reproduced by the saved Phase 4 checkpoint. After the Phase 6 fixes (shared ε, disjoint split, holdout selection, `n_critic`), the budgeted WGAN reaches 1.60% conditional ASR on the scanning evaluation split (1.80% with best-of-10) and 0.00% on flood. See `phase_6_detailed.md`.
 
 ### 4.3. Analytical Insight
 Single-step FGSM successfully reduces the median RMSE from $1.64$ down to $0.98$. However, because Kitsune's ensemble decomposes features across 16 correlated micro-autoencoders, single-step perturbations that reduce error in one micro-AE can inadvertently increase error in another (reflected when $\epsilon$ gets too large at $5.0$). 

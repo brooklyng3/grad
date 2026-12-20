@@ -11,6 +11,7 @@ Usage:
   python run_pipeline.py --mode pgd_attack --samples 1000
   python run_pipeline.py --mode train_wgan --samples 5000
   python run_pipeline.py --mode evaluate_all --samples 1000
+  python run_pipeline.py --mode eps_sweep --eps_values 1,2,4,8
 """
 
 import argparse
@@ -38,7 +39,11 @@ from src.attacker.perturbations import (  # noqa: E402
 )
 from src.attacker.generator import PolymorphicGenerator  # noqa: E402
 from src.pipeline.evaluator import PipelineEvaluator  # noqa: E402
-from src.pipeline.feedback_loop import AdversarialFeedbackLoop  # noqa: E402
+from src.pipeline.feedback_loop import (  # noqa: E402
+    AdversarialFeedbackLoop,
+    _format_eps,
+    checkpoint_names,
+)
 from src.utils.data_splits import (  # noqa: E402
     ATTACK_START,
     attack_indices_for_split,
@@ -50,6 +55,7 @@ from src.utils.metrics import (  # noqa: E402
     format_markdown_table,
     export_metrics_json,
     export_metrics_csv,
+    wilson_interval,
 )
 from src.utils.seed import seed_everything  # noqa: E402
 
@@ -77,6 +83,7 @@ def parse_args() -> argparse.Namespace:
             "pgd_attack",
             "train_wgan",
             "evaluate_all",
+            "eps_sweep",
         ],
         help="Pipeline execution mode.",
     )
@@ -200,6 +207,18 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=int(_train.get("batch_size", 128)),
         help="WGAN feedback-loop training batch size.",
+    )
+    parser.add_argument(
+        "--holdout_size",
+        type=int,
+        default=int(_train.get("holdout_size", 1000)),
+        help="Detected packets per selection/test holdout half during training.",
+    )
+    parser.add_argument(
+        "--eps_values",
+        type=str,
+        default="1,2,4,8",
+        help="Comma-separated epsilon grid for --mode eps_sweep.",
     )
     parser.add_argument(
         "--batch_size",
@@ -625,13 +644,12 @@ def run_train_wgan(
         features_path=args.features_path,
         labels_path=args.labels_path,
         seed=args.seed,
+        holdout_size=args.holdout_size,
     )
 
     ckpt_dir = args.checkpoint_dir
     os.makedirs(ckpt_dir, exist_ok=True)
-    g_name = (
-        "wgan_manifold_generator.pt" if args.manifold_shaping else "wgan_generator.pt"
-    )
+    g_name, c_name = checkpoint_names(args.eps, manifold_shaping=args.manifold_shaping)
 
     res = feedback_loop.train_loop(
         num_epochs=args.train_epochs,
@@ -660,16 +678,18 @@ def run_train_wgan(
             indent=2,
         )
     print(f"[+] Generator saved to: {g_path}")
+    print(f"[+] Critic saved to:    {os.path.join(ckpt_dir, c_name)}")
     print(f"[+] Training metadata saved to: {meta_path}")
 
-    out_file = os.path.join(
-        args.output_dir,
-        (
-            "wgan_manifold_summary.json"
-            if args.manifold_shaping
-            else "wgan_training_summary.json"
-        ),
+    summary_base = (
+        "wgan_manifold_summary" if args.manifold_shaping else "wgan_training_summary"
     )
+    summary_name = (
+        f"{summary_base}.json"
+        if args.eps == 2.0
+        else f"{summary_base}_eps{_format_eps(args.eps)}.json"
+    )
+    out_file = os.path.join(args.output_dir, summary_name)
     export_metrics_json(res, out_file)
     return res
 
@@ -990,6 +1010,394 @@ def evaluate_attack_suite(
     return md_table, summary_rows
 
 
+# -------------------------------------------------------------------------
+# Epsilon Sweep
+# -------------------------------------------------------------------------
+
+EPS_SWEEP_HEADERS = [
+    "method",
+    "constraint",
+    "nominal_eps",
+    "sample_size",
+    "successes",
+    "asr_cond_pct",
+    "wilson_low_pct",
+    "wilson_high_pct",
+    "er_total_pct",
+    "mean_rmse",
+    "mean_linf",
+    "mean_l2",
+    "mean_l0_modified",
+    "knn_norm_l2",
+    "draws_per_pkt",
+    "latency_ms_per_1k",
+]
+
+
+def _parse_eps_values(text: str) -> List[float]:
+    """Parses ``--eps_values`` into a validated, de-duplicated epsilon list."""
+    values: List[float] = []
+    for chunk in text.split(","):
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        value = float(chunk)
+        if value <= 0:
+            raise ValueError("epsilon values must be positive")
+        if value not in values:
+            values.append(value)
+    if not values:
+        raise ValueError("--eps_values must contain at least one number")
+    return values
+
+
+def _sweep_sample_size(eps: float) -> int:
+    """Uniform sweep sample size: 5,000 detected packets per point."""
+    return 5000
+
+
+def _sweep_row(
+    method: str,
+    constraint: str,
+    nominal_eps: Any,
+    x_orig: torch.Tensor,
+    x_adv: torch.Tensor,
+    evaluator: PipelineEvaluator,
+    latency_ms: float,
+    attempts: float = 1.0,
+) -> List[Any]:
+    """Evaluates one sweep point and returns a CSV row with Wilson bounds."""
+    res = evaluator.evaluate_evasion(
+        x_orig=x_orig,
+        x_adv=x_adv,
+        num_pre_evaded=evaluator.num_pre_evaded,
+        total_attack_population=evaluator.total_attack_population,
+    )
+    successes = int(res["num_successfully_evaded"])
+    total = int(res["num_detected_evaluated"])
+    lower, upper = wilson_interval(successes, total)
+    return [
+        method,
+        constraint,
+        "" if nominal_eps is None else f"{float(nominal_eps):g}",
+        total,
+        successes,
+        round(res["conditional_asr_pct"], 4),
+        round(lower * 100.0, 4),
+        round(upper * 100.0, 4),
+        round(res["overall_evasion_rate_pct"], 4),
+        round(res["rmse_metrics"]["adversarial_mean"], 6),
+        round(res["perturbation_distances"]["mean_linf"], 6),
+        round(res["perturbation_distances"]["mean_l2"], 6),
+        round(res["perturbation_distances"]["mean_l0_modified_features"], 3),
+        round(evaluator.benign_knn_distance(x_adv), 6),
+        round(float(attempts), 2),
+        round(latency_ms * 1000.0 / max(1, total), 2),
+    ]
+
+
+def run_eps_sweep(
+    args: argparse.Namespace,
+    torch_model: PyTorchKitNET,
+    evaluator: PipelineEvaluator,
+    feats_mmap: np.ndarray,
+    device: torch.device,
+) -> Dict[str, List[List[Any]]]:
+    """Runs the epsilon sweep and writes one CSV per attack regime.
+
+    Every epsilon point and every unbudgeted reference (clamp, manifold
+    PGD/generator, feedback refine) uses the same 5,000-packet pool per regime.
+    """
+    print("\n" + "=" * 70)
+    print("MODE: Epsilon Budget Sweep")
+    print("=" * 70)
+
+    eps_values = _parse_eps_values(args.eps_values)
+    print(f"[*] Epsilon grid: {', '.join(f'{e:g}' for e in eps_values)}")
+
+    phases = []
+    if args.attack_phase in ["scanning", "both"]:
+        phases.append("scanning")
+    if args.attack_phase in ["flood", "both"]:
+        phases.append("flood")
+
+    n_pool = max(_sweep_sample_size(eps) for eps in eps_values)
+    results: Dict[str, List[List[Any]]] = {}
+
+    for phase in phases:
+        print("\n" + "-" * 70)
+        print(f"[*] Regime: {phase.upper()} (pool = {n_pool:,} detected packets)")
+        print("-" * 70)
+
+        mal_all = get_detected_attack_sample(
+            feats_mmap,
+            evaluator,
+            n_pool,
+            device,
+            phase=phase,
+            labels_path=args.labels_path,
+        )
+        rows: List[List[Any]] = []
+
+        for eps in eps_values:
+            n = min(_sweep_sample_size(eps), mal_all.size(0))
+            mal = mal_all[:n]
+            print(f"  [eps={eps:g}] evaluating {n:,} packets " f"(nominal budget)")
+
+            # FGSM
+            _sync(device)
+            t0 = time.perf_counter()
+            x_fgsm, _ = fgsm_attack(
+                model=torch_model, x=mal, eps=eps, scales=evaluator.scales
+            )
+            _sync(device)
+            rows.append(
+                _sweep_row(
+                    "FGSM",
+                    f"eps = {eps:g} * s",
+                    eps,
+                    mal,
+                    x_fgsm,
+                    evaluator,
+                    (time.perf_counter() - t0) * 1000.0,
+                )
+            )
+
+            # PGD-50 with a budget-aware step (eps / 10)
+            _sync(device)
+            t0 = time.perf_counter()
+            x_pgd, _ = pgd_attack(
+                model=torch_model,
+                x=mal,
+                theta=evaluator.theta,
+                scales=evaluator.scales,
+                eps=eps,
+                alpha=eps / 10.0,
+                num_steps=50,
+                manifold_projection=False,
+                norm_min=evaluator.norm_min,
+                norm_max=evaluator.norm_max,
+            )
+            _sync(device)
+            rows.append(
+                _sweep_row(
+                    "PGD-50 (Box)",
+                    "50 steps, step = eps/10",
+                    eps,
+                    mal,
+                    x_pgd,
+                    evaluator,
+                    (time.perf_counter() - t0) * 1000.0,
+                )
+            )
+
+            # DeepFool bounded at the same budget
+            _sync(device)
+            t0 = time.perf_counter()
+            x_deepfool, _, _ = deepfool_attack(
+                model=torch_model,
+                x=mal,
+                theta=evaluator.theta,
+                scales=evaluator.scales,
+                max_iter=50,
+                step_size=0.1,
+                max_eps=eps,
+            )
+            _sync(device)
+            rows.append(
+                _sweep_row(
+                    "DeepFool bounded",
+                    f"50 iters, eps <= {eps:g} * s",
+                    eps,
+                    mal,
+                    x_deepfool,
+                    evaluator,
+                    (time.perf_counter() - t0) * 1000.0,
+                )
+            )
+
+            # Trained additive generator for this budget, if available
+            gen_name = checkpoint_names(eps)[0]
+            gen_path = os.path.join(args.checkpoint_dir, gen_name)
+            if not os.path.exists(gen_path):
+                print(
+                    f"  [!] Missing {gen_path}; skipping WGAN rows at eps={eps:g}. "
+                    f"Train with --mode train_wgan --eps {eps:g}."
+                )
+            else:
+                generator, gen_eps = _load_generator(gen_path, "additive", device, eps)
+                _sync(device)
+                t0 = time.perf_counter()
+                with torch.no_grad():
+                    x_wgan = generator.mutate_raw(
+                        mal,
+                        evaluator.norm_min,
+                        evaluator.scales,
+                        eps=gen_eps,
+                        mode="additive",
+                    )
+                _sync(device)
+                rows.append(
+                    _sweep_row(
+                        "WGAN 1 draw",
+                        f"eps = {gen_eps:g} * s",
+                        eps,
+                        mal,
+                        x_wgan,
+                        evaluator,
+                        (time.perf_counter() - t0) * 1000.0,
+                    )
+                )
+
+                _sync(device)
+                t0 = time.perf_counter()
+                x_wgan_k, _, attempts = wgan_best_of_k(
+                    generator,
+                    torch_model,
+                    mal,
+                    evaluator.theta,
+                    evaluator.norm_min,
+                    evaluator.scales,
+                    eps=gen_eps,
+                    mode="additive",
+                    max_retries=args.retries,
+                )
+                _sync(device)
+                rows.append(
+                    _sweep_row(
+                        "WGAN best-of-k",
+                        f"eps = {gen_eps:g} * s, retry until theta",
+                        eps,
+                        mal,
+                        x_wgan_k,
+                        evaluator,
+                        (time.perf_counter() - t0) * 1000.0,
+                        attempts=float(attempts.float().mean().item()),
+                    )
+                )
+
+            seed_everything(args.seed)
+            torch.cuda.empty_cache()
+
+        # Unbudgeted references use the same 5,000-packet pool as the sweep
+        ref = mal_all[: min(n_pool, mal_all.size(0))]
+        print(
+            f"  [references] evaluating unbudgeted attacks on {ref.size(0):,} packets"
+        )
+
+        _sync(device)
+        t0 = time.perf_counter()
+        x_clamp = envelope_projection(ref, evaluator.norm_min, evaluator.norm_max)
+        _sync(device)
+        rows.append(
+            _sweep_row(
+                "Envelope clamp only",
+                "Unbudgeted [min, max]",
+                None,
+                ref,
+                x_clamp,
+                evaluator,
+                (time.perf_counter() - t0) * 1000.0,
+            )
+        )
+
+        _sync(device)
+        t0 = time.perf_counter()
+        x_manifold, _ = pgd_attack(
+            model=torch_model,
+            x=ref,
+            theta=evaluator.theta,
+            scales=evaluator.scales,
+            eps=10.0,
+            alpha=0.10,
+            num_steps=50,
+            manifold_projection=True,
+            norm_min=evaluator.norm_min,
+            norm_max=evaluator.norm_max,
+        )
+        _sync(device)
+        rows.append(
+            _sweep_row(
+                "PGD manifold",
+                "Unbudgeted [min, max], 50 steps",
+                None,
+                ref,
+                x_manifold,
+                evaluator,
+                (time.perf_counter() - t0) * 1000.0,
+            )
+        )
+
+        ckpt_manifold = os.path.join(args.checkpoint_dir, "wgan_manifold_generator.pt")
+        if os.path.exists(ckpt_manifold):
+            gen_man, man_eps = _load_generator(
+                ckpt_manifold, "manifold", device, args.eps
+            )
+            _sync(device)
+            t0 = time.perf_counter()
+            with torch.no_grad():
+                x_man = gen_man.mutate_raw(
+                    ref,
+                    evaluator.norm_min,
+                    evaluator.scales,
+                    eps=man_eps,
+                    mode="manifold",
+                )
+            _sync(device)
+            rows.append(
+                _sweep_row(
+                    "Manifold trained",
+                    "Unbudgeted learned target, 1 draw",
+                    None,
+                    ref,
+                    x_man,
+                    evaluator,
+                    (time.perf_counter() - t0) * 1000.0,
+                )
+            )
+
+        ckpt_additive = os.path.join(args.checkpoint_dir, "wgan_generator.pt")
+        if os.path.exists(ckpt_additive):
+            gen_add, add_eps = _load_generator(
+                ckpt_additive, "additive", device, args.eps
+            )
+            _sync(device)
+            t0 = time.perf_counter()
+            x_refine, _, refine_attempts = wgan_refine(
+                gen_add,
+                torch_model,
+                ref,
+                evaluator.theta,
+                evaluator.norm_min,
+                evaluator.scales,
+                eps=add_eps,
+                steps=args.refine_steps,
+                mode="additive",
+            )
+            _sync(device)
+            rows.append(
+                _sweep_row(
+                    f"WGAN {args.refine_steps}-step refine",
+                    f"eps = {add_eps:g} * s x {args.refine_steps} steps (aggregate)",
+                    None,
+                    ref,
+                    x_refine,
+                    evaluator,
+                    (time.perf_counter() - t0) * 1000.0,
+                    attempts=float(refine_attempts.float().mean().item()),
+                )
+            )
+
+        results[phase] = rows
+        os.makedirs(args.output_dir, exist_ok=True)
+        out_csv = os.path.join(args.output_dir, f"eps_sweep_{phase}.csv")
+        export_metrics_csv(EPS_SWEEP_HEADERS, rows, out_csv)
+        print(f"[+] Saved {phase} sweep rows to: {out_csv}")
+
+    print("\n[*] Epsilon sweep complete.")
+    return results
+
+
 def run_evaluate_all(
     args: argparse.Namespace,
     torch_model: PyTorchKitNET,
@@ -1060,6 +1468,7 @@ def main() -> None:
     args.retries = max(1, args.retries)
     args.refine_steps = max(1, args.refine_steps)
     args.deepfool_steps = max(1, args.deepfool_steps)
+    args.holdout_size = max(1, args.holdout_size)
     seed_everything(args.seed)
     device = get_device(args.device)
 
@@ -1099,6 +1508,9 @@ def main() -> None:
 
     elif args.mode == "evaluate_all":
         run_evaluate_all(args, torch_model, theta, feats_mmap, evaluator, device)
+
+    elif args.mode == "eps_sweep":
+        run_eps_sweep(args, torch_model, evaluator, feats_mmap, device)
 
 
 if __name__ == "__main__":

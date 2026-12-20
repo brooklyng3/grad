@@ -9,8 +9,33 @@ This document provides an exhaustive, granular engineering record of the unified
 > disjoint seeded split and added clamp-only, untrained-generator, DeepFool, and
 > best-of-k rows. The tables in section 3 below are the post-fix values; the
 > remediation log is `phase_6_detailed.md`. Latencies are single-run
-> measurements and vary by roughly ±20%; the relative ordering is stable. The
+> measurements: short rows vary by up to roughly 50% between runs because GPU
+> warm-up dominates them, so only the order of magnitude is meaningful. The
 > canonical table with the benign-kNN column is `reports/evaluation_table.md`.
+
+**Reproduction commands.** From the project root, in order:
+
+```bash
+source .venv/bin/activate
+python run_pipeline.py --mode evaluate_clean --seed 42
+python run_pipeline.py --mode fgsm_sweep --attack_phase flood --samples 1000 --seed 42
+python run_pipeline.py --mode pgd_attack  --attack_phase flood --samples 1000 --seed 42
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10
+python run_pipeline.py --mode train_wgan --eps 2.0 --seed 42 --train_epochs 10 --manifold_shaping
+python run_pipeline.py --mode evaluate_all --samples 1000 --attack_phase both --seed 42
+
+# Post-review budget sweep (optional; one checkpoint per epsilon)
+for eps in 1 2 4 8 16; do
+  python run_pipeline.py --mode train_wgan --eps "$eps" --seed 42 --train_epochs 10
+done
+python run_pipeline.py --mode eps_sweep --eps_values 1,2,4,8,16 --attack_phase both --seed 42
+python scripts/plot_eps_sweep.py
+python scripts/strict_eps2_table.py
+```
+
+Each mode writes to `reports/`; `evaluate_all` regenerates the canonical
+`reports/evaluation_table.md`. The sweep writes `reports/eps_sweep_*.csv`,
+`reports/eps_sweep_summary.md`, and figures under `reports/figures/`.
 
 ---
 
@@ -120,7 +145,7 @@ All 100 features in AfterImage are continuous statistical aggregations (1D/2D da
 2. **Zero-Activity Boundary Clamping:** Inactive 2D host-pair cross-statistics sit at zero ($x_j = 0.0$). Any gradient step attempting to step into negative territory is instantly clamped back to $0.0$ by `enforce_feature_bounds`.
 
 ### 3.3. Multi-Paradigm Comparative Benchmark (`evaluate_all`)
-Evaluated across disjoint holdouts in both the Reconnaissance / Scanning and Volumetric Flooding regimes, $1,000$ confirmed detected packets each, seeded (42), with a shared $\epsilon = 2.0$ budget and a 10-draw cap:
+Evaluated across disjoint evaluation-split samples in both the Reconnaissance / Scanning and Volumetric Flooding regimes, $1,000$ confirmed detected packets each, seeded (42), with a shared $\epsilon = 2.0$ budget and a 10-draw cap:
 
 > [!WARNING]
 > **Corrected by Phase 6.** The tables below are the post-fix benchmark with
@@ -133,46 +158,75 @@ Evaluated across disjoint holdouts in both the Reconnaissance / Scanning and Vol
 | Paradigm / Attack | Perturbation Constraint | Draws/pkt | Mean Attack RMSE | $\text{ASR}_{\text{cond}}$ | $\text{ER}_{\text{total}}$ | Mean $L_\infty$ | Latency (ms / 1k pkts) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Clean Baseline** | None | 0.00 | $5.3381$ | $0.00\%$ | $11.85\%$ | $0.0000$ | $0.0\text{ ms}$ |
-| **Envelope Clamp Only** | Unbudgeted $[\min,\max]$ | 1.00 | **$0.1136$** | **$100.00\%$** | **$100.00\%$** | $12.9735$ | $2.4\text{ ms}$ |
-| **Single-Step FGSM** | $\epsilon = 0.05 \cdot \mathbf{s}$ | 1.00 | $5.3076$ | $0.00\%$ | $11.85\%$ | $0.0500$ | $50.7\text{ ms}$ |
-| **Single-Step FGSM** | $\epsilon = 0.25 \cdot \mathbf{s}$ | 1.00 | $5.1910$ | $0.00\%$ | $11.85\%$ | $0.2500$ | $53.2\text{ ms}$ |
-| **Multi-Step PGD (Box)** | 50 steps, $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $4.1601$ | $2.30\%$ | $13.88\%$ | $1.9983$ | $2321.2\text{ ms}$ |
-| **DeepFool (bounded)** | 50 iters, $\epsilon \le 2.0 \cdot \mathbf{s}$ | 1.00 | $4.5108$ | $0.00\%$ | $11.85\%$ | $1.9683$ | $2387.1\text{ ms}$ |
-| **Multi-Step PGD (Manifold)** | Unbudgeted $[\min,\max]$, 50 steps | 1.00 | **$0.0909$** | **$100.00\%$** | **$100.00\%$** | $13.0325$ | $2170.6\text{ ms}$ |
-| **WGAN-GP (Box, 1 draw)** | $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $4.1925$ | $1.60\%$ | $13.43\%$ | $1.9981$ | $19.2\text{ ms}$ |
-| **WGAN-GP (Box, best-of-10)** | $\epsilon = 2.0 \cdot \mathbf{s}$, retry | 9.85 | $4.1883$ | $1.60\%$ | $13.43\%$ | $1.9983$ | $153.5\text{ ms}$ |
-| **WGAN-GP (Box, 10-step refine)** | $\epsilon$ per step, aggregate | 9.68 | $1.5275$ | $3.80\%$ | $15.20\%$ | $10.4344$ | $148.7\text{ ms}$ |
-| **WGAN-GP (Manifold, trained)** | Unbudgeted learned target | 1.00 | **$0.0779$** | **$100.00\%$** | **$100.00\%$** | $13.8967$ | $7.6\text{ ms}$ |
-| **WGAN-GP (Manifold, untrained)** | Same forward, random weights | 1.00 | $5.6284$ | $0.00\%$ | $11.85\%$ | $6.1065$ | $3.0\text{ ms}$ |
+| **Envelope Clamp Only** | Unbudgeted $[\min,\max]$ | 1.00 | **$0.1136$** | **$100.00\%$** | **$100.00\%$** | $12.9735$ | $1.4\text{ ms}$ |
+| **Single-Step FGSM** | $\epsilon = 0.05 \cdot \mathbf{s}$ | 1.00 | $5.3076$ | $0.00\%$ | $11.85\%$ | $0.0500$ | $37.9\text{ ms}$ |
+| **Single-Step FGSM** | $\epsilon = 0.25 \cdot \mathbf{s}$ | 1.00 | $5.1910$ | $0.00\%$ | $11.85\%$ | $0.2500$ | $41.2\text{ ms}$ |
+| **Multi-Step PGD (Box)** | 50 steps, $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $4.1601$ | $2.30\%$ | $13.88\%$ | $1.9991$ | $1479.7\text{ ms}$ |
+| **DeepFool (bounded)** | 50 iters, $\epsilon \le 2.0 \cdot \mathbf{s}$ | 1.00 | $4.5108$ | $0.00\%$ | $11.85\%$ | $1.9683$ | $1582.0\text{ ms}$ |
+| **Multi-Step PGD (Manifold)** | Unbudgeted $[\min,\max]$, 50 steps | 1.00 | **$0.0909$** | **$100.00\%$** | **$100.00\%$** | $13.0325$ | $1445.1\text{ ms}$ |
+| **WGAN-GP (Box, 1 draw)** | $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $4.1925$ | $1.60\%$ | $13.26\%$ | $1.9981$ | $13.7\text{ ms}$ |
+| **WGAN-GP (Box, best-of-10)** | $\epsilon = 2.0 \cdot \mathbf{s}$, retry | 9.85 | $4.1883$ | $1.80\%$ | $13.43\%$ | $1.9983$ | $147.5\text{ ms}$ |
+| **WGAN-GP (Box, 10-step refine)** | $\epsilon$ per step, aggregate | 9.68 | $1.5275$ | $3.80\%$ | $15.20\%$ | $10.4344$ | $166.7\text{ ms}$ |
+| **WGAN-GP (Manifold, trained)** | Unbudgeted learned target | 1.00 | **$0.0779$** | **$99.90\%$** | **$99.91\%$** | $13.8967$ | $4.5\text{ ms}$ |
+| **WGAN-GP (Manifold, untrained)** | Same forward, random weights | 1.00 | $5.6284$ | $0.00\%$ | $11.85\%$ | $6.1065$ | $2.6\text{ ms}$ |
 
 #### Phase B: Volumetric Flooding Phase (Baseline $\text{RMSE} = 13.4764$)
 | Paradigm / Attack | Perturbation Constraint | Draws/pkt | Mean Attack RMSE | $\text{ASR}_{\text{cond}}$ | $\text{ER}_{\text{total}}$ | Mean $L_\infty$ | Latency (ms / 1k pkts) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Clean Baseline** | None | 0.00 | $13.4764$ | $0.00\%$ | $11.85\%$ | $0.0000$ | $0.0\text{ ms}$ |
-| **Envelope Clamp Only** | Unbudgeted $[\min,\max]$ | 1.00 | **$0.1092$** | **$100.00\%$** | **$100.00\%$** | $34.9663$ | $2.1\text{ ms}$ |
-| **Single-Step FGSM** | $\epsilon = 0.05 \cdot \mathbf{s}$ | 1.00 | $13.4459$ | $0.00\%$ | $11.85\%$ | $0.0500$ | $50.4\text{ ms}$ |
-| **Single-Step FGSM** | $\epsilon = 0.25 \cdot \mathbf{s}$ | 1.00 | $13.3258$ | $0.00\%$ | $11.85\%$ | $0.2500$ | $45.5\text{ ms}$ |
-| **Multi-Step PGD (Box)** | 50 steps, $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $12.2761$ | $0.00\%$ | $11.85\%$ | $2.0000$ | $2274.2\text{ ms}$ |
-| **DeepFool (bounded)** | 50 iters, $\epsilon \le 2.0 \cdot \mathbf{s}$ | 1.00 | $12.9098$ | $0.00\%$ | $11.85\%$ | $2.0000$ | $2135.0\text{ ms}$ |
-| **Multi-Step PGD (Manifold)** | Unbudgeted $[\min,\max]$, 50 steps | 1.00 | **$0.0896$** | **$100.00\%$** | **$100.00\%$** | $34.9754$ | $1668.1\text{ ms}$ |
-| **WGAN-GP (Box, 1 draw)** | $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $12.2900$ | $0.00\%$ | $11.85\%$ | $1.9998$ | $1.9\text{ ms}$ |
-| **WGAN-GP (Box, best-of-10)** | $\epsilon = 2.0 \cdot \mathbf{s}$, retry | 10.00 | $12.2893$ | $0.00\%$ | $11.85\%$ | $1.9998$ | $149.7\text{ ms}$ |
-| **WGAN-GP (Box, 10-step refine)** | $\epsilon$ per step, aggregate | 10.00 | $5.1945$ | $0.00\%$ | $11.85\%$ | $19.7303$ | $195.4\text{ ms}$ |
-| **WGAN-GP (Manifold, trained)** | Unbudgeted learned target | 1.00 | **$0.0475$** | **$100.00\%$** | **$100.00\%$** | $35.3521$ | $1.8\text{ ms}$ |
-| **WGAN-GP (Manifold, untrained)** | Same forward, random weights | 1.00 | $15.0501$ | $0.00\%$ | $11.85\%$ | $15.8726$ | $5.0\text{ ms}$ |
+| **Envelope Clamp Only** | Unbudgeted $[\min,\max]$ | 1.00 | **$0.1092$** | **$100.00\%$** | **$100.00\%$** | $34.9663$ | $1.0\text{ ms}$ |
+| **Single-Step FGSM** | $\epsilon = 0.05 \cdot \mathbf{s}$ | 1.00 | $13.4459$ | $0.00\%$ | $11.85\%$ | $0.0500$ | $41.3\text{ ms}$ |
+| **Single-Step FGSM** | $\epsilon = 0.25 \cdot \mathbf{s}$ | 1.00 | $13.3258$ | $0.00\%$ | $11.85\%$ | $0.2500$ | $42.7\text{ ms}$ |
+| **Multi-Step PGD (Box)** | 50 steps, $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $12.2761$ | $0.00\%$ | $11.85\%$ | $2.0000$ | $1511.8\text{ ms}$ |
+| **DeepFool (bounded)** | 50 iters, $\epsilon \le 2.0 \cdot \mathbf{s}$ | 1.00 | $12.9098$ | $0.00\%$ | $11.85\%$ | $2.0000$ | $1480.9\text{ ms}$ |
+| **Multi-Step PGD (Manifold)** | Unbudgeted $[\min,\max]$, 50 steps | 1.00 | **$0.0896$** | **$100.00\%$** | **$100.00\%$** | $34.9754$ | $1490.8\text{ ms}$ |
+| **WGAN-GP (Box, 1 draw)** | $\epsilon = 2.0 \cdot \mathbf{s}$ | 1.00 | $12.2900$ | $0.00\%$ | $11.85\%$ | $1.9998$ | $1.6\text{ ms}$ |
+| **WGAN-GP (Box, best-of-10)** | $\epsilon = 2.0 \cdot \mathbf{s}$, retry | 10.00 | $12.2893$ | $0.00\%$ | $11.85\%$ | $1.9998$ | $116.9\text{ ms}$ |
+| **WGAN-GP (Box, 10-step refine)** | $\epsilon$ per step, aggregate | 10.00 | $5.1945$ | $0.00\%$ | $11.85\%$ | $19.7303$ | $128.1\text{ ms}$ |
+| **WGAN-GP (Manifold, trained)** | Unbudgeted learned target | 1.00 | **$0.0475$** | **$100.00\%$** | **$100.00\%$** | $35.3521$ | $1.7\text{ ms}$ |
+| **WGAN-GP (Manifold, untrained)** | Same forward, random weights | 1.00 | $15.0501$ | $0.00\%$ | $11.85\%$ | $15.8726$ | $1.9\text{ ms}$ |
 
 *Interpretation (post-fix):*
 The untrained manifold generator scores 0% (RMSE 5.63–15.05), while the trained
 generator reaches 99.9–100% at **lower** RMSE than the naive clamp (0.0779 vs
 0.114 scanning; 0.0475 vs 0.109 flood) and closer benign-neighbour distance
-(0.67/0.62 vs 0.91/0.87; benign baseline 0.14). The learned network is
+(0.77/0.67 vs 0.91/0.87; benign baseline 0.14). The learned network is
 therefore doing real work. The clamp remains faster and is a useful lower
 bound.
 
-Best-of-k leaves both ASR rows unchanged (conditional mode collapse). Ten
-feedback-refinement steps raise scanning to 3.80% and cut flood RMSE to 5.19,
-but total L∞ grows to 10.4/19.7, so it is an aggregate-budget result. The full
-table with kNN distances is in `reports/evaluation_table.md`.
+Best-of-k adds only 0.2 points (scanning 1.60% → 1.80%) because output variance
+is near zero (conditional mode collapse). Ten feedback-refinement steps raise
+scanning to 3.80% and cut flood RMSE to 5.19, but total L∞ grows to 10.4/19.7,
+so it is an aggregate-budget result. The full table with kNN distances is in
+`reports/evaluation_table.md`.
+
+---
+
+### 3.4. Budget Sweep (`eps_sweep`, post-review)
+
+`run_pipeline.py --mode eps_sweep` evaluates budgeted attacks at
+$\epsilon \in \{1, 2, 4, 8\}$ plus a single $\epsilon = 16$ flood pilot,
+without touching the canonical $\epsilon = 2$ table. Every point uses 5,000
+detected evaluation-split packets, applied uniformly to every method;
+unbudgeted references use 1,000. PGD uses `step_size = ε / 10` (50 steps) so
+large budgets are reachable; DeepFool is bounded at ε and replaces the
+untrained-WGAN control. Every row carries raw counts and a Wilson 95% interval.
+
+Headline results (details and counts in `reports/eps_sweep_summary.md`):
+
+- Scanning WGAN 1-draw ASR: 0.08% → 0.32% → 1.00% → 4.86% → 27.32% for
+  $\epsilon = 1, 2, 4, 8, 16$; best-of-10 reaches 28.54% at $\epsilon = 16$.
+- PGD-50 peaks at 1.06% ($\epsilon = 4$), falls to 0.98% ($\epsilon = 8$), and
+  drops to 0.60% at $\epsilon = 16$ (step 1.6): the larger step oscillates
+  around the boundary. Reported, not corrected.
+- Flood is 0% for every budgeted method through $\epsilon = 8$; at the
+  $\epsilon = 16$ pilot the WGAN reaches 0.92% (1.02% best-of-10). Only the
+  unbudgeted clamp/manifold attacks reach 100%.
+- FGSM and DeepFool are 0% throughout.
+
+The strict $\epsilon = 2$ table at $N = 5{,}000$ gives 0.32% single draw and
+0.38% best-of-10; the first 1,000 packets reproduce the canonical 1.60% / 1.80%.
+PGD is 0.44% because the sweep step differs from the canonical `ε / 40` run.
 
 ---
 

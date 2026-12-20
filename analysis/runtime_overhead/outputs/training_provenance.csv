@@ -1,0 +1,6 @@
+eps,summary_file,summary_found,history_epochs,best_epoch,holdout_size,batches_per_epoch,samples_per_epoch,samples_dropped_per_epoch,drop_last_equivalent,timed_defender_forward,timed_defender_backward,full_defender_forward,full_defender_backward,wall_seconds,primary_median_run
+1,reports/wgan_training_summary_eps1.0.json,true,10,9,1000,78,9984,16,true,109840,99840,137840,99840,101.810000,false
+2,reports/wgan_training_summary.json,true,10,8,1000,78,9984,16,true,109840,99840,137840,99840,80.560000,false
+4,reports/wgan_training_summary_eps4.0.json,true,10,10,1000,78,9984,16,true,109840,99840,137840,99840,102.800000,false
+8,reports/wgan_training_summary_eps8.0.json,true,10,7,1000,78,9984,16,true,109840,99840,137840,99840,97.510000,true
+16,reports/wgan_training_summary_eps16.0.json,true,10,10,1000,78,9984,16,true,109840,99840,137840,99840,84.930000,false

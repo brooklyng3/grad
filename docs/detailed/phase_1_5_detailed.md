@@ -2,6 +2,18 @@
 
 This document provides an exhaustive, granular engineering record of the streaming feature extraction pass, memory-mapped array serialization, KitNET state transitions, CorClust ensemble clustering, and PyTorch CUDA validation executed during Phase 1.5.
 
+**Reproduction commands.** From the project root, after `data/raw/mirai.pcap.tsv`
+exists:
+
+```bash
+source .venv/bin/activate
+python3 scripts/extract_and_train.py      # ~30 min at ~420 pkts/s
+```
+
+Outputs: `data/processed/mirai_features.npy` and
+`data/processed/kitsune_mirai_model.pkl`. The script overwrites both if they
+already exist.
+
 ---
 
 ## 1. System Environment & Execution Baseline
@@ -27,6 +39,17 @@ To avoid passing raw text fields (e.g. `eth.src`, `ip.src`, MAC address hex stri
 source .venv/bin/activate
 python3 scripts/extract_and_train.py
 ```
+
+Run from the project root. The script overwrites `mirai_features.npy` and
+`kitsune_mirai_model.pkl` if they already exist.
+
+> **Reconstruction note.** This pass defaults to the pure-Python AfterImage
+> extractor, whose output is identical to the upstream `Kitsune-py` code. The
+> patched `Kitsune-py` files from Phase 0 are still required for the
+> `KITSUNE_USE_CYTHON=1` opt-in (the upstream Cython covariance estimator
+> diverges from the pure-Python one; see Phase 6) and for the env-var switch in
+> `netStat.py` / `FeatureExtractor.py`. Likewise, later phases read the
+> committed `configs/`; use those files rather than the Phase 1 draft snippets.
 
 ---
 
@@ -96,6 +119,8 @@ state but not the outer wrapper or its file handles:
 ### 5.3. PyTorch CUDA Integration Test
 Verified that `PyTorchKitNET` successfully loads the pickled model weights onto the local NVIDIA GeForce GTX 1660 SUPER GPU and executes batch evaluation:
 ```python
+import sys
+sys.path.insert(0, "Kitsune-py")  # pickle needs KitNET importable
 import numpy as np, torch
 from src.defender.torch_kitnet import PyTorchKitNET
 
@@ -110,8 +135,10 @@ x_batch = torch.tensor(
 with torch.no_grad():
   scores = pt_kitnet(x_batch)
 
+print("PyTorchKitNET batch execution successful!")
+print("Scores shape:", scores.shape)
+print("First score:", scores[0].item())
 print("Device:", pt_kitnet.device)
-print("Score at index 100,000:", scores[0].item())
 ```
 
 #### Diagnostic Output:

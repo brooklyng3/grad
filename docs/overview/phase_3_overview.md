@@ -44,3 +44,22 @@ This document provides a high-level executive summary of the offensive adversari
 ## 3. Initial Baseline Observations
 - Applying single-step FGSM on detected Mirai scanning packets steadily decreases their average reconstruction RMSE (e.g. from $2.97$ down to $2.43$), but single-step perturbations struggle to collapse multi-modal autoencoder correlation signatures under tight budgets without multi-step iterative loops or generative adaptation.
 - This sets the stage for **Phase 4: Automated Evaluation & Feedback Loop**, where the WGAN-GP generator is trained against both the Critic and the PyTorchKitNET anomaly score in a closed-loop benchmarker.
+
+---
+
+## 4. How to Run
+
+Phase 3 is a code milestone: there is no standalone script. From the project
+root, after Phases 1.5 and 2:
+
+```bash
+source .venv/bin/activate
+pytest tests/test_attacker.py -q
+python run_pipeline.py --mode fgsm_sweep --attack_phase scanning --samples 1000 --seed 42
+python run_pipeline.py --mode pgd_attack  --attack_phase scanning --samples 1000 --seed 42
+```
+
+The first command verifies the attacker modules; the last two write
+`reports/fgsm_tradeoff.csv` and `reports/pgd_benchmark.json`. WGAN-GP training
+runs through `run_pipeline.py --mode train_wgan` (Phase 4 loop). The canonical
+result table is `reports/evaluation_table.md`.

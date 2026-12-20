@@ -1,0 +1,137 @@
+{
+  "eval_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 2,
+    "conditional_asr_pct": 0.1999999999999998,
+    "overall_evasion_rate_pct": 12.023947419208236,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 13.678104400634766,
+      "adversarial_median": 13.735408782958984,
+      "adversarial_min": 0.20048938691616058,
+      "adversarial_max": 14.73643684387207
+    },
+    "perturbation_distances": {
+      "mean_linf": 172.34823608398438,
+      "max_linf": 170270.109375,
+      "mean_l2": 185.01962280273438,
+      "max_l2": 178149.0625,
+      "mean_l1": 266.85406494140625,
+      "mean_l0_modified_features": 94.9489974975586
+    }
+  },
+  "test_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 2,
+    "conditional_asr_pct": 0.1999999999999998,
+    "overall_evasion_rate_pct": 12.023947419208236,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 13.678104400634766,
+      "adversarial_median": 13.735408782958984,
+      "adversarial_min": 0.20048938691616058,
+      "adversarial_max": 14.73643684387207
+    },
+    "perturbation_distances": {
+      "mean_linf": 172.34823608398438,
+      "max_linf": 170270.109375,
+      "mean_l2": 185.01962280273438,
+      "max_l2": 178149.0625,
+      "mean_l1": 266.85406494140625,
+      "mean_l0_modified_features": 94.9489974975586
+    }
+  },
+  "test_asr": 0.1999999999999998,
+  "history": [
+    {
+      "epoch": 1,
+      "loss_c": -8.398137362186725,
+      "loss_g": 303.6028962746645,
+      "batch_asr": 0.01001602564102564,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 11.038993835449219
+    },
+    {
+      "epoch": 2,
+      "loss_c": -15.848738707028902,
+      "loss_g": 302.40986789801184,
+      "batch_asr": 0.02003205128205128,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.999140739440918
+    },
+    {
+      "epoch": 3,
+      "loss_c": -22.6495933288183,
+      "loss_g": 305.14256638746997,
+      "batch_asr": 0.02003205128205128,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.984554290771484
+    },
+    {
+      "epoch": 4,
+      "loss_c": -29.92911761846298,
+      "loss_g": 308.6264902750651,
+      "batch_asr": 0.02003205128205128,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.979635238647461
+    },
+    {
+      "epoch": 5,
+      "loss_c": -37.68118282220303,
+      "loss_g": 312.3971221141326,
+      "batch_asr": 0.030048076923076924,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.978281021118164
+    },
+    {
+      "epoch": 6,
+      "loss_c": -45.67714035816682,
+      "loss_g": 316.35394795735675,
+      "batch_asr": 0.07011217948717949,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.977206230163574
+    },
+    {
+      "epoch": 7,
+      "loss_c": -52.902022865491034,
+      "loss_g": 320.3274888258714,
+      "batch_asr": 0.07011217948717949,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.976263046264648
+    },
+    {
+      "epoch": 8,
+      "loss_c": -61.34967151544033,
+      "loss_g": 324.3266128148788,
+      "batch_asr": 0.0500801282051282,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.975912094116211
+    },
+    {
+      "epoch": 9,
+      "loss_c": -68.97843463604266,
+      "loss_g": 328.5144532032502,
+      "batch_asr": 0.0500801282051282,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.97518253326416
+    },
+    {
+      "epoch": 10,
+      "loss_c": -76.95423668103341,
+      "loss_g": 332.6172074538011,
+      "batch_asr": 0.0500801282051282,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 10.975468635559082
+    }
+  ],
+  "best_epoch": 9,
+  "best_selection_asr": 0.0,
+  "best_holdout_asr": 0.0,
+  "eps": 1.0,
+  "seed": 42,
+  "holdout_size": 1000,
+  "generator_path": "data/attack_samples/wgan_generator_eps1.0.pt",
+  "critic_path": "data/attack_samples/wgan_critic_eps1.0.pt"
+}

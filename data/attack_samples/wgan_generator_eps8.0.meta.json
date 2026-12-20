@@ -1,0 +1,8 @@
+{
+  "eps": 8.0,
+  "seed": 42,
+  "mode": "additive",
+  "best_epoch": 7,
+  "best_selection_asr": 0.8999999999999999,
+  "test_asr": 0.0
+}

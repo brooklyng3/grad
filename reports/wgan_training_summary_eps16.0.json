@@ -1,0 +1,137 @@
+{
+  "eval_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 0,
+    "conditional_asr_pct": 0.0,
+    "overall_evasion_rate_pct": 11.847642704617472,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 6.182926654815674,
+      "adversarial_median": 6.236098766326904,
+      "adversarial_min": 1.623503565788269,
+      "adversarial_max": 6.480587005615234
+    },
+    "perturbation_distances": {
+      "mean_linf": 187.3181610107422,
+      "max_linf": 170270.109375,
+      "mean_l2": 226.325439453125,
+      "max_l2": 178149.0625,
+      "mean_l1": 406.8797912597656,
+      "mean_l0_modified_features": 93.21900177001953
+    }
+  },
+  "test_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 0,
+    "conditional_asr_pct": 0.0,
+    "overall_evasion_rate_pct": 11.847642704617472,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 6.182926654815674,
+      "adversarial_median": 6.236098766326904,
+      "adversarial_min": 1.623503565788269,
+      "adversarial_max": 6.480587005615234
+    },
+    "perturbation_distances": {
+      "mean_linf": 187.3181610107422,
+      "max_linf": 170270.109375,
+      "mean_l2": 226.325439453125,
+      "max_l2": 178149.0625,
+      "mean_l1": 406.8797912597656,
+      "mean_l0_modified_features": 93.21900177001953
+    }
+  },
+  "test_asr": 0.0,
+  "history": [
+    {
+      "epoch": 1,
+      "loss_c": -7.948822617530823,
+      "loss_g": 172.9548512972318,
+      "batch_asr": 0.0,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 4.305202960968018
+    },
+    {
+      "epoch": 2,
+      "loss_c": -14.767341880309276,
+      "loss_g": 112.31829207982773,
+      "batch_asr": 7.6923076923076925,
+      "holdout_asr": 4.6,
+      "holdout_mean_rmse": 3.9812068939208984
+    },
+    {
+      "epoch": 3,
+      "loss_c": -21.32373602940486,
+      "loss_g": 110.92880601149339,
+      "batch_asr": 12.850560897435898,
+      "holdout_asr": 5.2,
+      "holdout_mean_rmse": 3.889559507369995
+    },
+    {
+      "epoch": 4,
+      "loss_c": -27.83441882011218,
+      "loss_g": 113.32621510823567,
+      "batch_asr": 13.181089743589745,
+      "holdout_asr": 4.8,
+      "holdout_mean_rmse": 3.8814709186553955
+    },
+    {
+      "epoch": 5,
+      "loss_c": -30.463274809030388,
+      "loss_g": 115.26667501987555,
+      "batch_asr": 12.830528846153847,
+      "holdout_asr": 4.7,
+      "holdout_mean_rmse": 3.8691372871398926
+    },
+    {
+      "epoch": 6,
+      "loss_c": -33.303143780048075,
+      "loss_g": 116.53582881047176,
+      "batch_asr": 12.710336538461538,
+      "holdout_asr": 5.1,
+      "holdout_mean_rmse": 3.8805723190307617
+    },
+    {
+      "epoch": 7,
+      "loss_c": -33.34220516498272,
+      "loss_g": 112.34626368987254,
+      "batch_asr": 12.510016025641027,
+      "holdout_asr": 4.2,
+      "holdout_mean_rmse": 3.907459020614624
+    },
+    {
+      "epoch": 8,
+      "loss_c": -33.01523510370499,
+      "loss_g": 108.83308303050505,
+      "batch_asr": 12.540064102564102,
+      "holdout_asr": 5.7,
+      "holdout_mean_rmse": 3.8545961380004883
+    },
+    {
+      "epoch": 9,
+      "loss_c": -35.9399287492801,
+      "loss_g": 107.6582013643705,
+      "batch_asr": 13.681891025641027,
+      "holdout_asr": 5.7,
+      "holdout_mean_rmse": 3.8456950187683105
+    },
+    {
+      "epoch": 10,
+      "loss_c": -37.29782539758927,
+      "loss_g": 106.60358282235953,
+      "batch_asr": 13.62179487179487,
+      "holdout_asr": 5.800000000000001,
+      "holdout_mean_rmse": 3.8362653255462646
+    }
+  ],
+  "best_epoch": 10,
+  "best_selection_asr": 5.800000000000001,
+  "best_holdout_asr": 5.800000000000001,
+  "eps": 16.0,
+  "seed": 42,
+  "holdout_size": 1000,
+  "generator_path": "data/attack_samples/wgan_generator_eps16.0.pt",
+  "critic_path": "data/attack_samples/wgan_critic_eps16.0.pt"
+}

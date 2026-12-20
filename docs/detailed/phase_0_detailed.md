@@ -2,6 +2,22 @@
 
 This document provides an exhaustive, granular engineering record of all setup commands, code modifications, build pipelines, error states, and diagnostic checks executed during Phase 0.
 
+**Reproduction commands.** From the project root:
+
+```bash
+git clone https://github.com/ymirsky/Kitsune-py.git Kitsune-py   # skip if vendored
+python -m venv .venv && source .venv/bin/activate
+pip install torch==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121
+pip install -r requirements.txt          # or the pinned list in §3
+cd Kitsune-py
+pip install setuptools cython            # Python 3.12 distutils shim + Cython
+python setup.py build_ext --inplace
+cd ..
+```
+
+Apply the `np.inf` migration in §4 to the cloned files, then run the two smoke
+tests in §7.
+
 ---
 
 ## 1. System Environment & Hardware Baseline
@@ -41,11 +57,15 @@ The following packages were installed into `.venv` using `pip`:
 
 ```bash
 source .venv/bin/activate
-pip install cython==3.3.1 scipy==1.18.1 scikit-learn==1.9.1 dpkt==1.9.8 \
+# CUDA 12.1 build; the torch index installs its own matched CUDA runtime wheels
+pip install torch==2.5.1+cu121 --index-url https://download.pytorch.org/whl/cu121
+pip install numpy==2.5.4 cython==3.3.1 scipy==1.18.1 scikit-learn==1.9.1 dpkt==1.9.8 \
             scapy==2.8.0 pyyaml==6.0.3 pytest==9.2.0 black==26.10.1 flake8==7.5.0
 ```
 
 ### Dependency Resolution Justification:
+- `torch`: Required by the differentiable defender (`src/defender/torch_kitnet.py`), the attack generators, and every evaluation mode. The CUDA 12.1 build (`2.5.1+cu121`) matches the host driver; installing from the PyTorch index avoids pip selecting a CPU-only or mismatched wheel.
+- `numpy`: Backing array type for the memory-mapped feature matrix and the Kitsune arrays. Pinned to `2.5.4`; NumPy 2.x is required after the `np.Inf` → `np.inf` migration in §4.1.
 - `cython`: Necessary to compile `AfterImage_extrapolate.pyx` into an optimized C shared library (`.so`).
 - `scipy`: Required by CorClust for hierarchical linkage and Pearson correlation matrix computations.
 - `scikit-learn`: Required for threshold scoring, baseline ROC/AUC calculations, and metrics.
@@ -138,8 +158,28 @@ To enable native speed for damped window statistical decay calculations:
 ```bash
 cd Kitsune-py
 source ../.venv/bin/activate
+pip install setuptools cython   # required on Python 3.12+
 python3 setup.py build_ext --inplace
 ```
+
+> **Python 3.12 note:** `distutils` was removed from the standard library, while
+> `setup.py` imports `distutils.core`. `setuptools` provides the compatibility
+> shim, but fresh 3.12 virtual environments no longer install it automatically.
+> Without it the build fails with
+> `ModuleNotFoundError: No module named 'distutils'`. The project's existing
+> `.venv` already contains `setuptools`, so the `pip install` line is a no-op
+> there and only matters for a newly created environment.
+
+> **Replacing an existing `.pyx`.** `cythonize` only regenerates the C file when
+> the `.pyx` is newer than the generated `.c`. Copying a patched `.pyx` with
+> `rsync -a` (or `cp -p`) preserves its original mtime, so an older `.c`/`.so`
+> from a previous checkout can silently be reused. Force regeneration with:
+> ```bash
+> rm -f AfterImage_extrapolate.c AfterImage_extrapolate*.so
+> python3 setup.py build_ext --inplace
+> ```
+> A stale binary built from the upstream `.pyx` shows up as the parity test
+> failing with differences around `4e26` (`tests/test_extractor_parity.py`).
 
 ### Compiler Output & Generated Binaries:
 - Cython transpilation target: `Kitsune-py/AfterImage_extrapolate.c` (1.7 MB C source code generated).

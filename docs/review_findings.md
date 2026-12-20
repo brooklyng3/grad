@@ -71,7 +71,7 @@ Severity: **Critical** = invalidates a headline claim; **High** = invalidates a 
 The post-hoc `clamp` was removed from the manifold forward; the generator now
 learns the target step itself. Post-fix numbers: untrained 0% ASR (RMSE
 5.63/15.05), trained 99.9–100% (RMSE 0.0779/0.0475), which **beats the clamp
-baseline** (0.114/0.109). Benign-kNN distance also improves (0.67/0.62 vs clamp
+baseline** (0.114/0.109). Benign-kNN distance also improves (0.77/0.67 vs clamp
 0.91/0.87). The clamp row remains for attribution. See `phase_6_detailed.md`
 section 15.
 

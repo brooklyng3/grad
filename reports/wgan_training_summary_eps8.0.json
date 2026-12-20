@@ -1,0 +1,137 @@
+{
+  "eval_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 0,
+    "conditional_asr_pct": 0.0,
+    "overall_evasion_rate_pct": 11.847642704617472,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 9.867389678955078,
+      "adversarial_median": 9.913986206054688,
+      "adversarial_min": 0.778418779373169,
+      "adversarial_max": 10.429521560668945
+    },
+    "perturbation_distances": {
+      "mean_linf": 179.33242797851562,
+      "max_linf": 170270.109375,
+      "mean_l2": 208.602294921875,
+      "max_l2": 178149.0625,
+      "mean_l1": 366.6554260253906,
+      "mean_l0_modified_features": 91.08699798583984
+    }
+  },
+  "test_summary": {
+    "num_detected_evaluated": 1000,
+    "num_successfully_evaded": 0,
+    "conditional_asr_pct": 0.0,
+    "overall_evasion_rate_pct": 11.847642704617472,
+    "rmse_metrics": {
+      "initial_mean": 34.485809326171875,
+      "initial_median": 14.340682983398438,
+      "adversarial_mean": 9.867389678955078,
+      "adversarial_median": 9.913986206054688,
+      "adversarial_min": 0.778418779373169,
+      "adversarial_max": 10.429521560668945
+    },
+    "perturbation_distances": {
+      "mean_linf": 179.33242797851562,
+      "max_linf": 170270.109375,
+      "mean_l2": 208.602294921875,
+      "max_l2": 178149.0625,
+      "mean_l1": 366.6554260253906,
+      "mean_l0_modified_features": 91.08699798583984
+    }
+  },
+  "test_asr": 0.0,
+  "history": [
+    {
+      "epoch": 1,
+      "loss_c": -7.984754926119095,
+      "loss_g": 231.38341424404047,
+      "batch_asr": 0.01001602564102564,
+      "holdout_asr": 0.0,
+      "holdout_mean_rmse": 7.519134998321533
+    },
+    {
+      "epoch": 2,
+      "loss_c": -14.768704854525053,
+      "loss_g": 197.99861673208383,
+      "batch_asr": 1.3321314102564101,
+      "holdout_asr": 0.7000000000000001,
+      "holdout_mean_rmse": 7.268758296966553
+    },
+    {
+      "epoch": 3,
+      "loss_c": -20.949734316116725,
+      "loss_g": 197.01302318083935,
+      "batch_asr": 2.1634615384615383,
+      "holdout_asr": 0.8,
+      "holdout_mean_rmse": 7.185004234313965
+    },
+    {
+      "epoch": 4,
+      "loss_c": -26.002152521182328,
+      "loss_g": 198.22715700589694,
+      "batch_asr": 2.1033653846153846,
+      "holdout_asr": 0.7000000000000001,
+      "holdout_mean_rmse": 7.153338432312012
+    },
+    {
+      "epoch": 5,
+      "loss_c": -32.777089681380836,
+      "loss_g": 200.570311326247,
+      "batch_asr": 2.203525641025641,
+      "holdout_asr": 0.5,
+      "holdout_mean_rmse": 7.155034065246582
+    },
+    {
+      "epoch": 6,
+      "loss_c": -37.641342065273186,
+      "loss_g": 202.69461861634866,
+      "batch_asr": 2.123397435897436,
+      "holdout_asr": 0.6,
+      "holdout_mean_rmse": 7.153104782104492
+    },
+    {
+      "epoch": 7,
+      "loss_c": -42.480591221344774,
+      "loss_g": 205.0308063213642,
+      "batch_asr": 2.2435897435897436,
+      "holdout_asr": 0.8999999999999999,
+      "holdout_mean_rmse": 7.141781806945801
+    },
+    {
+      "epoch": 8,
+      "loss_c": -48.120188571245244,
+      "loss_g": 207.2746630937625,
+      "batch_asr": 2.403846153846154,
+      "holdout_asr": 0.8999999999999999,
+      "holdout_mean_rmse": 7.152915000915527
+    },
+    {
+      "epoch": 9,
+      "loss_c": -51.50776616610013,
+      "loss_g": 208.87034352620444,
+      "batch_asr": 2.433894230769231,
+      "holdout_asr": 0.7000000000000001,
+      "holdout_mean_rmse": 7.141536235809326
+    },
+    {
+      "epoch": 10,
+      "loss_c": -56.42368621826172,
+      "loss_g": 209.75266852745642,
+      "batch_asr": 2.5240384615384617,
+      "holdout_asr": 0.8999999999999999,
+      "holdout_mean_rmse": 7.142144680023193
+    }
+  ],
+  "best_epoch": 7,
+  "best_selection_asr": 0.8999999999999999,
+  "best_holdout_asr": 0.8999999999999999,
+  "eps": 8.0,
+  "seed": 42,
+  "holdout_size": 1000,
+  "generator_path": "data/attack_samples/wgan_generator_eps8.0.pt",
+  "critic_path": "data/attack_samples/wgan_critic_eps8.0.pt"
+}
